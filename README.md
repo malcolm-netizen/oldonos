@@ -2,7 +2,8 @@
 
 ![](docs/images/banner.png)
 
-AirPlay 2 for Sonos speakers without it, in step with HomePods.
+AirPlay 2 for Sonos speakers without it, in step with HomePods. Works with Play:1, Play:3 and Playbar on S2; S1 and other models are
+[not tested yet](#speakers).
 
 ## Features
 
@@ -11,6 +12,22 @@ AirPlay 2 for Sonos speakers without it, in step with HomePods.
 - AAC and ALAC from the iPhone go to the speaker unchanged
 - Volume, title and cover; on request, volume, pause and play at the speaker reach the iPhone
 - Afterwards the speaker gets its former source and volume back
+
+## Speakers
+
+| Speaker | S2 | S1 |
+|---|---|---|
+| Play:1, Play:3, Playbar | ✅ works | ❔ not tested yet |
+| Sub (with a Play:3) | ✅ works | ❔ not tested yet |
+| Connect, Connect:Amp (Gen 2) | ❔ not tested yet | ❔ not tested yet |
+| Connect, Connect:Amp, Play:5 (Gen 1), ZP80 to ZP120 | S1 only | ❔ not tested yet |
+| Stereo pairs, surround sets | ❔ not tested yet | ❔ not tested yet |
+
+**Not tested yet does not mean incompatible:** nobody has reported a result. Please open an issue if you try one.
+
+Play:5 (Gen 2) works too. Speakers with AirPlay of their own like this one are left out by default.
+
+Tried with Sonos software 27.3 (build 86.11-82170), December 2026. An update by Sonos can change how the speakers behave.
 
 ## Requirements
 
@@ -172,18 +189,6 @@ Changes take effect within half a minute, without a restart. `sudo oldonos --deb
 ```
 
 All settings and troubleshooting: [docs/details.md](docs/details.md).
-
-## Speakers tried
-
-| Speaker | |
-|---|---|
-| Play:1, Play:3, Playbar | work |
-| Sub with a Play:3 | works |
-| Play:5 with AirPlay of its own | works, left out by default |
-| Stereo pairs, surround sets, S1 system, all others | not tried |
-
-Developed and tried with the Sonos S2 system, software 27.3 (build 86.11-82170), December 2026. An update by Sonos can change how the speakers
-behave: with other versions it may work differently or not at all.
 
 ## Documentation
 
