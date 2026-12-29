@@ -2,6 +2,7 @@
 # Builds oldonos on this computer and installs it, 64 bit:
 #   ./install.sh              install
 #   ./install.sh update       install the latest version, settings are kept
+#   ./install.sh rollback     go back to the version installed before, settings are kept
 #   ./install.sh uninstall    remove it again
 # With --verbose: plain output without colours, progress bar and live log; also used if the terminal does not support them.
 # Local: as packages on Debian 13 and Raspberry Pi OS 13 (kept in debs/, those of the version before in debs-previous/).
@@ -479,10 +480,14 @@ install_quadlet() {
     fi
 }
 
-install_program() {
+ask_if_playing() {
     if [ -n "$installed" ] && running oldonos && oldonos --status 2>/dev/null | grep -q '● playing'; then
-        ask "Music is playing and will be interrupted. Continue?" || stop "Nothing was installed."
+        ask "Music is playing and will be interrupted. Continue?" || stop "Nothing was changed."
     fi
+}
+
+install_program() {
+    ask_if_playing
     step "Installing"
     if local_way; then
         DEBIAN_FRONTEND=noninteractive apt-get install -yq ./debs/*.deb >>$LOG 2>&1 || failed
@@ -556,13 +561,44 @@ install_all() {
     fi
     say "  Status         sudo oldonos --status"
     say "  Update         ./install.sh update"
-    if local_way; then
-        [ ! -d debs-previous ] || say "  Roll back      sudo apt install --allow-downgrades ./debs-previous/*.deb"
-    elif podman image exists $IMAGE:previous; then
-        say "  Roll back      sudo podman tag $IMAGE:previous $IMAGE:latest && sudo $(if openrc; then echo "rc-service oldonos restart"; else echo "systemctl restart oldonos"; fi)"
-    fi
-    say "  Free space     sudo podman image prune (about 1 GB of build files; the next update takes longer)"
+    ! has_previous || say "  Roll back      ./install.sh rollback"
     say "  Help           $PAGE/issues"
+}
+
+has_previous() { if local_way; then [ -d debs-previous ]; else podman image exists $IMAGE:previous; fi; }
+
+# the installed version and the one before change places
+swap_versions() {
+    if local_way; then
+        DEBIAN_FRONTEND=noninteractive apt-get install -yq --allow-downgrades ./debs-previous/*.deb || return 1
+        mv debs debs-swap && mv debs-previous debs && mv debs-swap debs-previous
+    else
+        podman tag $IMAGE:latest $IMAGE:swap && podman tag $IMAGE:previous $IMAGE:latest &&
+            podman tag $IMAGE:swap $IMAGE:previous && podman untag $IMAGE:swap $IMAGE:swap || return 1
+    fi
+    if openrc; then rc-service oldonos restart; else systemctl reset-failed oldonos; systemctl restart oldonos; fi
+}
+
+# an older version may not know a new setting and then does not start: in that case the present one comes back
+rollback() {
+    log_before=$(wc -l 2>/dev/null <$LOG || echo 0)
+    touch $LOG
+    find_system
+    [ -n "$installed" ] || stop "oldonos is not installed."
+    has_previous || stop "There is no previous version to roll back to."
+    ask "Roll back from $(oldonos --version 2>/dev/null || echo "the installed version") to the previous version? Settings are kept." || stop "Nothing was changed."
+    ask_if_playing
+    step "Rolling back"
+    swap_versions >>$LOG 2>&1 || failed
+    if stays_up; then
+        result "ok, $(oldonos --version)"
+        say "To return to the newer version: ./install.sh rollback"
+        return 0
+    fi
+    why=$(if openrc; then tail -n 50 /var/log/oldonos.log; else journalctl -u oldonos -o cat -n 50 --no-pager; fi 2>/dev/null | grep -o 'ERROR: .*' | tail -n 1)
+    swap_versions >>$LOG 2>&1 || failed
+    stays_up || stop "Neither version starts. Full log: $LOG"
+    stop "The previous version does not start${why:+ ($why)}. $(oldonos --version) is running again, nothing was changed."
 }
 
 uninstall() {
@@ -589,8 +625,7 @@ uninstall() {
         kept=
     fi
     close_firewall
-    say "Removed. Kept: system packages (podman, avahi)$kept and build files.
-To free about 2 GB: sudo podman image prune -a (removes all unused images, including those of other programs)"
+    say "Removed. Kept: system packages (podman, avahi)$kept and build files."
 }
 
 # as the one the folder belongs to: root would leave files there that this user cannot change
@@ -604,9 +639,9 @@ The update could not be downloaded, nothing was changed. To install the current 
 task=install verbose=
 for argument; do
     case $argument in
-        install | update | uninstall) task=$argument ;;
+        install | update | rollback | uninstall) task=$argument ;;
         --verbose) verbose=--verbose ;;
-        *) stop "usage: $0 [update | uninstall] [--verbose]" ;;
+        *) stop "usage: $0 [update | rollback | uninstall] [--verbose]" ;;
     esac
 done
 if [ $task = update ]; then
@@ -621,5 +656,6 @@ fi
 choose_look
 case $task in
     install) install_all ;;
+    rollback) rollback ;;
     uninstall) uninstall ;;
 esac

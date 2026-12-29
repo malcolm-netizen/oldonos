@@ -9,7 +9,7 @@
 - `install.sh` supports every Linux with systemd, and Alpine, using a container. On Debian 13 it offers a local or a container installation.
 - `install.sh` has six numbered steps with progress bar and live log; `--verbose` shows plain output. It lists missing packages, stopped services
   and closed firewall ports, and asks once before changing anything. It requests administrator rights itself.
-- `./install.sh update` downloads and installs the latest version. If a build fails, the installer shows the reason.
+- `./install.sh update` downloads and installs the latest version, `./install.sh rollback` returns to the previous one. If a build fails, the installer shows the reason.
 - The sources of shairport-sync, nqptp and FFmpeg are verified against known commits; downloads are retried up to three times.
 - Packages and image are built on GitHub with every change and once a week, to detect changes in external sources.
 - The search for other bridges no longer depends on the model a bridge announces.

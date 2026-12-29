@@ -66,12 +66,13 @@ Tested on Debian 13, Fedora 45, Alpine 3.23 and openSUSE Leap 16.
 ```sh
 sudo oldonos --status                  # check
 ./install.sh update                    # install the latest version, settings are kept
+./install.sh rollback                  # return to the previously installed version, settings are kept
 ./install.sh uninstall                 # remove; asks whether to delete the settings as well
 ```
 
 - The build requires 1 GB of memory and 4 GB of free disk space. For a Raspberry Pi Zero 2 W, [build on a Mac](#building-on-a-mac-for-a-small-raspberry-pi) instead.
-- `sudo podman image prune` frees about 1 GB of build files afterwards. With `-a` it frees about 2 GB, but also removes the previous version of oldonos
-  and all unused images of other programs. Without the build files the next update takes longer.
+- The build files stay on the computer, about 2 GB. `sudo podman image prune` frees half of it; note that it removes the untagged, unused images of
+  all programs that use Podman as root. The next update then takes longer.
 
 <details>
 <summary>Manual installation on Debian 13 and Raspberry Pi OS 13</summary>
