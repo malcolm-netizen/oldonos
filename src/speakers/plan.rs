@@ -115,6 +115,11 @@ pub fn make_plan(topo: &Topology, config: &Config, native: &HashSet<String>) -> 
     }
     // AirPlay may be starting them at the same moment; registry.rs borrows them only if nothing else is left
     plan.helpers.sort_by_key(|uuid| native.contains(uuid));
+    // never borrowed, whatever else is free: without another helper the room does not start
+    let never = |uuid: &String| {
+        topo.member(uuid).is_some_and(|m| config.helper_exclude.iter().any(|n| slugify(n) == slugify(&m.zone_name)))
+    };
+    plan.helpers.retain(|uuid| !never(uuid));
     plan.players.sort_by(|a, b| a.slug.cmp(&b.slug));
     plan
 }
@@ -208,5 +213,21 @@ mod tests {
             assert_eq!(last.iter().cloned().collect::<HashSet<_>>(), native);
             assert!(others.len() == 1 + p.players.len() && others.iter().all(|uuid| !native.contains(uuid)));
         }
+    }
+
+    #[test]
+    fn helper_exclude() {
+        let topo = sample();
+        let zone = |p: &Plan| -> Vec<String> { p.helpers.iter().map(|u| topo.member(u).unwrap().zone_name.clone()).collect() };
+        let all = zone(&plan(json!({})));
+        assert!(all.iter().any(|z| z == "Kitchen") && all.iter().any(|z| z == "TV Room"));
+        // a skipped one, a player and one with AirPlay of its own; the players stay players
+        let p = plan(json!({"helper_exclude": ["kitchen", "TV Room", "Bath"], "exclude": ["Bath"]}));
+        assert!(zone(&p).iter().all(|z| !["Kitchen", "TV Room", "Bath"].contains(&z.as_str())));
+        assert_eq!(zone(&p).len(), all.len() - 3);
+        assert!(slugs(&p).contains(&"tv-room"));
+        let settings = |h: Value| Config::from_json(&json!({"helper_exclude": h}));
+        assert!(settings(json!(["TV Room"])).unwrap().changes_rooms(&Config::default()));
+        assert!(settings(json!("TV Room")).is_err());
     }
 }

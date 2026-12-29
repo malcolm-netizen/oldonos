@@ -3,6 +3,7 @@
   "name_suffix": "Sonos",
   "include": [],
   "exclude": ["Garage"],
+  "helper_exclude": [],
   "native_airplay": "skip",
   "names": {"Living Room": "Living Room (Sonos)"},
   "timing": {

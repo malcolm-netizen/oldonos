@@ -66,6 +66,7 @@ from coming up.
 | key | default | meaning |
 |---|---|---|
 | `include` / `exclude` | `[]` | only these zone names / all but these get a player |
+| `helper_exclude` | `[]` | zone names that are never borrowed as a helper, e.g. a soundbar that plays the TV. Without another helper the room does not start (`no free helper`) |
 | `native_airplay` | `"skip"` | `"bridge"`: speakers with native AirPlay get a player, too. They are then in the AirPlay list twice, start after all other rooms, and still help only if nobody else can. Tried with one Play:5: in step, but every room is one more stream for the sending device; if that one is on Wi-Fi, it can be too much for it |
 | `names` | `{}` | AirPlay name per zone: `{"Living Room": "Lounge"}` |
 | `name_suffix` | `"Sonos"` | AirPlay name = zone name + suffix |

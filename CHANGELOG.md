@@ -7,6 +7,7 @@
 - The sources of shairport-sync, nqptp and FFmpeg are compared with the commits this version was made with; a download is tried three times.
 - Packages and image are built on GitHub with every change and once a week, to notice changes in the sources of others.
 - The search for another bridge no longer depends on the model a bridge announces.
+- `helper_exclude`: zone names that are never borrowed as a helper, e.g. a soundbar that plays the TV.
 
 ## 0.6.0
 

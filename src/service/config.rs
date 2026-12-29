@@ -23,6 +23,8 @@ pub struct Config {
     pub name_suffix: String,
     pub include: Vec<String>,
     pub exclude: Vec<String>,
+    /// zone names that are never borrowed as a helper, e.g. a soundbar that plays the TV
+    pub helper_exclude: Vec<String>,
     /// speakers with AirPlay of their own get a player, too
     pub bridge_native: bool,
     /// room key -> AirPlay name
@@ -66,6 +68,7 @@ impl Default for Config {
             name_suffix: "Sonos".into(),
             include: Vec::new(),
             exclude: Vec::new(),
+            helper_exclude: Vec::new(),
             bridge_native: false,
             names: BTreeMap::new(),
             timing: RoomTiming::default(),
@@ -171,6 +174,7 @@ impl Config {
             "name_suffix" => self.name_suffix = string(v)?,
             "include" => self.include = list(v, string)?,
             "exclude" => self.exclude = list(v, string)?,
+            "helper_exclude" => self.helper_exclude = list(v, string)?,
             "native_airplay" => self.bridge_native = choice(v, "bridge", "skip")?,
             "names" => each(v, |zone, v| {
                 let name = string(v)?;
@@ -233,8 +237,8 @@ impl Config {
 
     /// Another search is needed for the new settings.
     pub fn changes_rooms(&self, new: &Config) -> bool {
-        (&self.include, &self.exclude, self.bridge_native, &self.names, &self.name_suffix, &self.seed_ips)
-            != (&new.include, &new.exclude, new.bridge_native, &new.names, &new.name_suffix, &new.seed_ips)
+        (&self.include, &self.exclude, &self.helper_exclude, self.bridge_native, &self.names, &self.name_suffix, &self.seed_ips)
+            != (&new.include, &new.exclude, &new.helper_exclude, new.bridge_native, &new.names, &new.name_suffix, &new.seed_ips)
     }
 
     /// Changed settings that only a restart brings into effect.
