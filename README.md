@@ -10,7 +10,7 @@ AirPlay 2 for older Sonos speakers without native AirPlay, in sync with HomePods
 - Every Sonos speaker without native AirPlay appears in AirPlay, e.g. as "Office Sonos". No configuration required.
 - Multi-room playback, together with HomePods and other AirPlay 2 speakers
 - AAC and ALAC from the iPhone are passed to the speaker unchanged
-- Volume, title and cover art; optionally, volume, pause and play on the speaker control the iPhone
+- Volume in both directions, title and cover art; optionally, pause and play on the speaker control the iPhone
 - The previous source and volume are restored after playback
 
 ## Speakers

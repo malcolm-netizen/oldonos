@@ -78,14 +78,14 @@ else in the file. User name and password hash (PBKDF2) are stored in `web-login.
 | `timing.default` | `{"lead_ms": 400, "hold_ms": 420}` | see *Sync* (0..3000 ms); a new `lead_ms` counts from the next session on |
 | `timing.rooms` | `{}` | the same per room, also `volume_max` |
 | `volume_max` | `100` | Sonos volume at full AirPlay volume |
-| `follow_speaker` | `false` | volume, pause and play at the speaker or in the Sonos app reach the sender, see *Buttons of the speaker* |
+| `follow_speaker` | `false` | pause and play at the speaker or in the Sonos app reach the sender, see *Buttons of the speaker*; the volume always does |
 | `format` | `"auto"` | how the audio is sent, see *Formats*; `"pcm"` (as until 0.2.0), `"alac"` or `"aac"` = the same for all rooms |
 | `helper_timeout_s` | `60` | how long a start waits for a helper |
 | `sonos_metadata` | `"promotion"` | title and cover for the speaker at the start; `"off"` = never |
 | `sonos_metadata_refresh` | `"repromote"` | also at a track change; `"off"` = only at the start |
 | `source_token` | `"helper"` | makes the speaker report `PLAYING`, needs a Sonos with AudioIn; `"empty"` = paused |
 | `blame_window_s` | `30` | a stream loss this soon after a refresh or promotion counts against it (twice in 1 h: 6 h off) |
-| `http_port` ® | `7099` | web server: now playing, covers (the speakers fetch them, too) and the speakers' reports for `follow_speaker`; `0` = off |
+| `http_port` ® | `7099` | web server: now playing, covers (the speakers fetch them, too) and the speakers' reports of their volume and buttons; `0` = off |
 | `local_ip` ® | `"auto"` | address of the bridge the speakers talk to |
 | `base_port` ® | `7100` | RTSP port of the first room; UDP from 6100, 20 per room |
 | `max_rooms` ® | `20` | number of port/ID slots; nqptp serves 16 rooms at most (`MAX_CLIENTS`), more are untested |
@@ -108,7 +108,9 @@ Rooms are named after their zone, `"Büro"` → `buero`, in files, logs and `tim
 
 ## Buttons of the speaker
 
-Off by default: `"follow_speaker": true` in `config.json` enables it without a restart, also for playing rooms.
+Volume and mute always reach the sender. Pause and play are off by default: `"follow_speaker": true` in `config.json`, or the web interface, enables
+them without a restart, also for playing rooms. While they are off, a speaker paused by its button
+starts again after about 15 s.
 
 | At the speaker or in the Sonos app | What happens |
 |---|---|
@@ -271,7 +273,7 @@ match the Sonos to the **first**. Put the microphone at the same distance from b
 | `receiver has not polled the clock`, `receiver hangs` | the speaker stopped playing, whatever UPnP says; the session is rebuilt |
 | `the way to the speaker is congested` | it asked for 90 % of the packets again within 5 s, twice in a row; new session after 15 s or more. Often: look at which speaker relays for it (`oldonos --network`), see `docs/protocol.md`, "Radio" |
 | `emergency brake` | several rooms were lost at once, so it is the network: it gets 30 s of rest, then the rooms come back one by one; a new start waits as well |
-| slider does not follow the speaker | `follow_speaker`; the speakers cannot reach `http_port` |
+| slider does not follow the speaker | the speakers cannot reach `http_port` |
 | `the speaker does not report what is done there` | it refused the `SUBSCRIBE` or did not answer; retried after 60 s |
 | `at the speaker: ..., but shairport-sync does not listen` | the receiver is older than the bridge or does not run |
 | `the speaker takes no audio, paused by its button?` | noticed at a new title; the room gets a new session |

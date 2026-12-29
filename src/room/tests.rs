@@ -253,6 +253,10 @@ impl Bench {
         let busy = [OFFICE, KITCHEN].iter().any(|u| self.ctx.registry.is_busy(u));
         assert!(!busy && self.snapshots().is_empty() && lock(&self.audio).open == 0);
     }
+    /// How many commands the speakers got. Listening to their events is renewed every 5 minutes.
+    fn calls_but_subscribe(&self) -> usize {
+        self.home.calls().iter().filter(|c| !c.contains(" SUBSCRIBE ")).count()
+    }
     fn assert_left_alone(&self) {
         assert_eq!(self.home.calls(), Vec::<String>::new());
         assert!(!self.control.busy());
@@ -275,7 +279,8 @@ fn complete_session() {
     assert_eq!(b.home.calls(), first.concat());
     assert!(b.acknowledged());
     b.play(4.0);
-    assert_eq!(b.home.calls(), [vec![promotion(KITCHEN)], give_back_kitchen()].concat());
+    let listens = strings(&["office SUBSCRIBE RenderingControl new", "office SUBSCRIBE AVTransport new"]);
+    assert_eq!(b.home.calls(), [vec![promotion(KITCHEN)], give_back_kitchen(), listens].concat());
     assert!(b.promoted());
     assert_eq!(b.snapshots(), [OFFICE]); // survives a crash of the bridge
     assert!(b.ctx.registry.is_busy(OFFICE) && !b.ctx.registry.is_busy(KITCHEN));
@@ -587,12 +592,23 @@ fn after_a_pause_at_the_speaker_the_room_is_not_kept_for_ever() {
 }
 
 #[test]
-fn volume_at_the_speaker_is_left_alone_by_default() {
+fn by_default_only_the_volume_at_the_speaker_reaches_the_sender() {
     let mut b = bench();
-    send(&b.meta, b"ssnc", b"pvol", "-15.00");
+    fs::create_dir(b.dir.0.join("volume")).unwrap();
+    let pipe = b.dir.0.join("volume/office.pipe");
+    fs::write(&pipe, "").unwrap();
+    let sent = || fs::read_to_string(&pipe).unwrap();
+    send(&b.meta, b"ssnc", b"pvol", "-15.00,0.00,0.00,0.00");
     b.start();
     b.play(6.0);
-    assert!(!b.home.calls().iter().any(|c| c.contains("SUBSCRIBE")));
+    for state in ["PLAYING", "PAUSED_PLAYBACK"] {
+        b.w.room.knob.report(OFFICE_IP.into(), &transport(state));
+        b.play(1.0);
+    }
+    assert_eq!(sent(), "");
+    b.w.room.knob.report(OFFICE_IP.into(), &event(Some(36), None));
+    b.play(1.0);
+    assert_eq!(sent(), "-12.000\n");
 }
 
 #[test]
@@ -1065,7 +1081,7 @@ fn a_speaker_that_always_refuses_is_asked_rarely() {
     b.home.refuse(|name, _| name == "BecomeGroupCoordinator");
     next_track(&b.meta, "2");
     b.play(3600.0);
-    let calls = b.home.calls().len();
+    let calls = b.calls_but_subscribe();
     assert!((8..=10).contains(&calls), "{calls}");
     assert_eq!(b.sessions(), 1);
 }
@@ -1251,7 +1267,7 @@ fn playing_speaker_is_left_alone() {
     b.play(HEALTHY_S - 10.0);
     assert_eq!(b.w.retries, 5);
     b.play(200.0);
-    assert_eq!((b.sessions(), b.w.retries, b.home.calls().len()), (1, 0, 0));
+    assert_eq!((b.sessions(), b.w.retries, b.calls_but_subscribe()), (1, 0, 0));
 }
 
 #[test]

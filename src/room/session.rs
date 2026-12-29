@@ -316,13 +316,14 @@ impl Session {
     /// Something was done at the speaker itself, by its buttons or the Sonos app: tell the sender.
     fn follow_speaker(&mut self, now: f64) {
         let (Promotion::Accepted(_), Some(ip)) = (&self.promotion, self.ip) else { return };
-        if !self.ctx.config.get().follow_speaker {
-            return;
-        }
         if now >= self.subscribe_at {
             self.subscribe(ip, now);
         }
-        self.follow_keys(now);
+        if self.ctx.config.get().follow_speaker {
+            self.follow_keys(now);
+        } else if let Some((_, plays)) = self.room.knob.take_plays() {
+            self.plays = plays; // up to date in case it is enabled now
+        }
         let Some(db) = self.volume_db else { return };
         if self.volume_failed.is_some() || self.volume_back.is_some() || now - self.volume_set_at < VOLUME_SETTLED_S {
             return;
