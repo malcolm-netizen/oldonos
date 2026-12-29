@@ -50,9 +50,9 @@ choose() {
 }
 # a password, not shown while it is typed
 read_hidden() {
-    printf '%s' "$1"
     trap 'stty echo; echo; exit 1' INT TERM
-    stty -echo
+    stty -echo # before the question: somebody may type ahead
+    printf '%s' "$1"
     read -r answer
     stty echo
     trap - INT TERM
