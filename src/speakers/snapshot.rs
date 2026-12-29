@@ -146,6 +146,15 @@ impl Snapshots {
                 continue;
             };
             let name = directory.name(uuid);
+            if leftover_in_use(speakers, ip, &snapshot) {
+                // e.g. a soundbar that plays the TV by now: Stop and the former URI would cut it off
+                log!("[{name}] snapshot from the previous run found, but the speaker is in use -> only its mute state");
+                match speakers.set_mute(ip, snapshot.mute) {
+                    Ok(()) => self.forget(uuid),
+                    Err(e) => log!("[{name}] restore {ip}: ERROR SetMute: {e}"),
+                }
+                continue;
+            }
             log!("[{name}] snapshot from the previous run found -> restoring");
             self.restore(speakers, &name, uuid, ip, &snapshot);
         }
@@ -167,6 +176,12 @@ fn not_restored(speakers: &dyn Speakers, ip: Ipv4Addr, before: &Snapshot) -> Res
 
 fn is_playing(state: &str) -> bool {
     matches!(state, "PLAYING" | "TRANSITIONING")
+}
+
+/// After a crash: somebody uses the speaker now. Still on our stream (a dead one by now) does not count.
+fn leftover_in_use(speakers: &dyn Speakers, ip: Ipv4Addr, before: &Snapshot) -> bool {
+    let ours = |uri: &str| uri.starts_with("x-rincon:") || uri.starts_with("x-rincon-stream:");
+    !speakers.media(ip).is_ok_and(|(uri, _)| ours(&uri)) && helper_in_use(speakers, ip, before)
 }
 
 /// Somebody started using a helper after we had borrowed it (it was stopped then).
@@ -271,6 +286,25 @@ mod tests {
         snapshots.restore_leftovers(&home, &Directory::new(&dir.0.join("speakers.json")));
         assert_eq!(home.calls(), Household::give_back("office", OFFICE));
         assert!(log::capture::take().iter().any(|l| l.contains("broken.json: unreadable")));
+    }
+
+    #[test]
+    fn leftovers_of_a_crash_in_use_by_now() {
+        let directory = |dir: &TempDir| Directory::new(&dir.0.join("speakers.json"));
+        // the TV plays: only the mute state, no Stop
+        let (dir, snapshots, home) = set_up();
+        snapshots.take(&home, OFFICE, OFFICE_IP).unwrap();
+        let tv = format!("x-sonos-htastream:{OFFICE}:spdif");
+        home.set(OFFICE_IP, &[("CurrentTransportState", "PLAYING"), ("CurrentURI", &tv), ("CurrentMute", "1")]);
+        snapshots.restore_leftovers(&home, &directory(&dir));
+        assert_eq!(home.calls(), ["office SetMute 0"]);
+        assert!(!dir.0.join("snap").join(format!("{OFFICE}.json")).exists());
+        // still on our stream, which is gone after the crash: given back as before
+        let (dir, snapshots, home) = set_up();
+        snapshots.take(&home, OFFICE, OFFICE_IP).unwrap();
+        home.set(OFFICE_IP, &[("CurrentTransportState", "PLAYING"), ("CurrentURI", &format!("x-rincon:{KITCHEN}"))]);
+        snapshots.restore_leftovers(&home, &directory(&dir));
+        assert_eq!(home.calls(), Household::give_back("office", OFFICE));
     }
 
     #[test]

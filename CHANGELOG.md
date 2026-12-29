@@ -12,6 +12,7 @@
 - Packages and image are built on GitHub with every change and once a week, to notice changes in the sources of others.
 - The search for another bridge no longer depends on the model a bridge announces.
 - `helper_exclude`: zone names that are never borrowed as a helper, e.g. a soundbar that plays the TV.
+- After a crash, a borrowed speaker that is in use by now (e.g. it plays the TV) only gets its mute state back, without Stop and its former URI.
 
 ## 0.6.0
 
