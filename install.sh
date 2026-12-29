@@ -565,6 +565,14 @@ install_all() {
     say "  Help           $PAGE/issues"
 }
 
+previous_version() {
+    if local_way; then
+        dpkg-deb -f debs-previous/oldonos_*.deb Version | tr '~' -
+    else
+        podman run --rm --network none --entrypoint /usr/bin/oldonos $IMAGE:previous --version
+    fi
+}
+
 has_previous() { if local_way; then [ -d debs-previous ]; else podman image exists $IMAGE:previous; fi; }
 
 # the installed version and the one before change places
@@ -586,19 +594,21 @@ rollback() {
     find_system
     [ -n "$installed" ] || stop "oldonos is not installed."
     has_previous || stop "There is no previous version to roll back to."
-    ask "Roll back from $(oldonos --version 2>/dev/null || echo "the installed version") to the previous version? Settings are kept." || stop "Nothing was changed."
+    present=$(oldonos --version 2>/dev/null) || present="the installed version"
+    previous=$(previous_version 2>>$LOG) || failed
+    ask "Switch from $present to $previous? Settings are kept." || stop "Nothing was changed."
     ask_if_playing
-    step "Rolling back"
+    step "Switching"
     swap_versions >>$LOG 2>&1 || failed
     if stays_up; then
         result "ok, $(oldonos --version)"
-        say "To return to the newer version: ./install.sh rollback"
+        say "To switch back to $present: ./install.sh rollback"
         return 0
     fi
     why=$(if openrc; then tail -n 50 /var/log/oldonos.log; else journalctl -u oldonos -o cat -n 50 --no-pager; fi 2>/dev/null | grep -o 'ERROR: .*' | tail -n 1)
     swap_versions >>$LOG 2>&1 || failed
     stays_up || stop "Neither version starts. Full log: $LOG"
-    stop "The previous version does not start${why:+ ($why)}. $(oldonos --version) is running again, nothing was changed."
+    stop "$previous does not start${why:+ ($why)}. $(oldonos --version) is running again, nothing was changed."
 }
 
 uninstall() {
@@ -632,8 +642,19 @@ uninstall() {
 get_newest() {
     say "Downloading the latest version"
     if [ "$(id -u)" = 0 ] && [ -n "${SUDO_USER:-}" ]; then set -- sudo -u "$SUDO_USER"; else set --; fi
-    "$@" git pull --ff-only || stop "
-The update could not be downloaded, nothing was changed. To install the current version: ./install.sh"
+    "$@" git symbolic-ref -q HEAD >/dev/null || stop "This folder is not on a branch, so there is nothing to update from. Nothing was changed.
+Switch to the main version, then update again: git switch main"
+    "$@" git fetch || stop "
+The download failed. Check the internet connection or try again later. Nothing was changed."
+    if [ "$("$@" git rev-list --count '@{upstream}..HEAD')" != 0 ]; then
+        stop "This folder contains commits that are not part of the published version. They are not merged automatically. Nothing was changed.
+Show them: git log @{upstream}..HEAD
+Or clone the repository into a new folder and run ./install.sh there."
+    fi
+    "$@" git merge --ff-only || stop "
+Local changes in this folder conflict with the update. They are not overwritten. Nothing was changed.
+Show them: git status
+Set them aside, then update again: git stash -u"
 }
 
 task=install verbose=
