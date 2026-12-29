@@ -28,18 +28,18 @@ function show(settings) {
     const box = element("div", {}, element("div", { className: "zone" }, s.zone, element("span", { textContent: s.model })));
     box.dataset.slug = slug;
     if (s.native) {
-      box.append(element("p", { textContent: "Has AirPlay itself, so it needs no room here." }));
+      box.append(element("p", { textContent: "Native AirPlay, not managed by oldonos." }));
     } else {
       const name = element("input", { type: "text", value: s.airplay_name, placeholder: s.usual_name, maxLength: 50 });
-      const loudest = element("input", { type: "number", min: 1, max: 100, value: s.volume_max ?? "", placeholder: "as all rooms" });
-      box.append(field("In the AirPlay list", "shown", check(s.shown)), field("Name in AirPlay", "airplay_name", name));
-      box.append(field("Loudest volume in %", "volume_max", loudest));
+      const loudest = element("input", { type: "number", min: 1, max: 100, value: s.volume_max ?? "", placeholder: "default" });
+      box.append(field("Show in AirPlay", "shown", check(s.shown)), field("AirPlay name", "airplay_name", name));
+      box.append(field("Maximum volume (%)", "volume_max", loudest));
     }
-    box.append(field("May help other rooms to start", "helps", check(s.helps)));
+    box.append(field("Allow as helper", "helps", check(s.helps)));
     $("speakers").append(box);
   }
   if (!Object.keys(settings.speakers).length) {
-    $("speakers").append(element("div", { textContent: "No speakers found yet. Load the page again in a minute." }));
+    $("speakers").append(element("div", { textContent: "No speakers found yet. Reload the page in a minute." }));
   }
   $("volume").value = settings.volume_max;
   $("follow").checked = settings.follow_speaker;
@@ -67,9 +67,9 @@ function changed() {
   $("save").disabled = !isNew;
   const helpers = Object.values(now.speakers).filter((s) => s.helps).length;
   if (helpers < 2 && Object.keys(now.speakers).length > 1) {
-    say("With fewer than two speakers that may help, a room may not start.", true);
+    say("With fewer than two helpers, rooms may fail to start.", true);
   } else {
-    say(isNew ? "Not saved yet" : "");
+    say(isNew ? "Unsaved changes" : "");
   }
 }
 
@@ -86,7 +86,7 @@ $("form").addEventListener("submit", async (event) => {
   say("Saving ...");
   try {
     show(await ask({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(collect()) }));
-    say("Saved. It takes effect within half a minute; a room that plays is changed when its music ends.");
+    say("Saved. Changes apply within 30 seconds, for playing rooms after playback ends.");
   } catch (e) {
     $("save").disabled = false;
     say(e.message, true);
@@ -94,7 +94,7 @@ $("form").addEventListener("submit", async (event) => {
 });
 $("report").addEventListener("click", async () => {
   $("report").disabled = true;
-  $("reported").textContent = "Asking the speakers, this takes some seconds ...";
+  $("reported").textContent = "Querying speakers ...";
   try {
     const answer = await fetch("/settings/report");
     const text = (await answer.text()).trim();
@@ -110,6 +110,6 @@ $("report").addEventListener("click", async () => {
 $("copy").addEventListener("click", () => {
   $("text").select();
   // navigator.clipboard is only there with https
-  $("reported").textContent = document.execCommand("copy") ? "Copied" : "Select the text and copy it by hand.";
+  $("reported").textContent = document.execCommand("copy") ? "Copied" : "Copying failed. Select the text and copy it manually.";
 });
 ask().then(show).catch((e) => say(e.message, true));

@@ -1,12 +1,12 @@
 #!/bin/sh
 # Builds oldonos on this computer and installs it, 64 bit:
 #   ./install.sh              install
-#   ./install.sh update       get the newest version and install it; the settings stay
+#   ./install.sh update       install the latest version, settings are kept
 #   ./install.sh uninstall    remove it again
-# With --verbose: plain lines, without colours, bar and live log. The same without a terminal that can show them.
+# With --verbose: plain output without colours, progress bar and live log; also used if the terminal does not support them.
 # Local: as packages on Debian 13 and Raspberry Pi OS 13 (kept in debs/, those of the version before in debs-previous/).
 # Container: with Podman, on every Linux with systemd, and on Alpine.
-# Packages of the system that are missing, services that are off and closed ports of a firewall: it shows them all and asks once.
+# Lists missing system packages, stopped services and closed firewall ports, and asks once before changing anything.
 set -eu
 cd "$(dirname "$0")"
 LOG=/var/log/oldonos-build.log
@@ -67,7 +67,7 @@ work() {
     "$@" >>$LOG 2>&1 </dev/null &
     job=$!
     set +m
-    trap 'kill -INT -$job 2>/dev/null || true; wait $job || true; end_view; trap - INT TERM HUP; stop "Stopped. Everything: $LOG"' INT TERM HUP
+    trap 'kill -INT -$job 2>/dev/null || true; wait $job || true; end_view; trap - INT TERM HUP; stop "Cancelled. Full log: $LOG"' INT TERM HUP
     draw
     while kill -0 $job 2>/dev/null; do sleep 1; up; draw; done
     code=0
@@ -116,17 +116,17 @@ failed() {
     why="see $LOG"
     if this_run | grep -q '^SOURCE: .*changed by its authors\|^SOURCE: .*does not fit'; then
         why="$(this_run | sed -n 's/^SOURCE: //p' | tail -n 1).
-This version of oldonos cannot be built any more. Look for a newer one (git pull), or report it."
+This version of oldonos can no longer be built. Run ./install.sh update, or report the problem."
     elif this_run | grep -qi 'no space left on device'; then
-        why="The disk is full. Building needs 4 GB."
+        why="The disk is full. The build requires 4 GB."
     elif this_run | grep -qi 'signal: 9\|cannot allocate memory\|out of memory\|^Killed\|fatal error: Killed'; then
-        why="Not enough memory. Building needs 1 GB: stop other programs, add swap or build on another computer (README.md)."
+        why="Not enough memory. The build requires 1 GB: close other programs, add swap or build on another computer (see README.md)."
     elif this_run | grep -qi 'cannot be fetched\|could not resolve\|temporary failure\|name resolution\|no such host\|timed\? \?out\|connection re\|unable to connect\|failed to fetch\|network is unreachable\|temporary error\|transient error'; then
-        why="A download failed. Is this computer online? Otherwise try again later; nothing is broken."
+        why="A download failed. Check the internet connection or try again later. Nothing was changed."
     fi
     stop "
 $why
-Everything: $LOG"
+Full log: $LOG"
 }
 # keys pressed before a question do not answer it
 forget_keys() {
@@ -146,7 +146,7 @@ ask() {
             y | Y | yes) return 0 ;;
             n | N | no) return 1 ;;
             '') [ -n "${2:-}" ]; return ;;
-            *) say "  Please y or n." ;;
+            *) say "  Please answer y or n." ;;
         esac
     done
 }
@@ -160,7 +160,7 @@ choose() {
         printf '%sYour choice %s[%s]%s ' "$prompt" "$dim" "$1" "$normal"
         if [ -t 0 ]; then read -r answer || stop; else answer=; say "$1 (no terminal)"; fi
         answer=${answer:-$1}
-        case $answer in 1 | 2) return 0 ;; *) say "  Please 1 or 2." ;; esac
+        case $answer in 1 | 2) return 0 ;; *) say "  Please enter 1 or 2." ;; esac
     done
 }
 # a password, not shown while it is typed
@@ -189,17 +189,17 @@ find_system() {
 
 # an update stays with what is there
 choose_way() {
-    part 1 "How oldonos runs"
+    part 1 "Installation type"
     if [ -n "$installed" ]; then
         step "Update"
-        result "stays as it is: $way"
+        result "keeps the current type: $way"
     elif [ "$ID ${VERSION_ID:-}" != "debian 13" ]; then
         way=container
         step "Container"
-        result "with Podman. Local is only for Debian 13."
+        result "using Podman (local installation requires Debian 13)"
     else
-        say "  ${orange}1$normal  ${bold}Local$normal      packages of the system"
-        say "  ${orange}2$normal  ${bold}Container$normal  with Podman, apart from the rest of the system"
+        say "  ${orange}1$normal  ${bold}Local$normal      system packages"
+        say "  ${orange}2$normal  ${bold}Container$normal  isolated from the system, using Podman"
         choose 1
         if [ "$answer" = 1 ]; then way=local; else way=container; fi
     fi
@@ -208,53 +208,53 @@ choose_way() {
 running() { if openrc; then rc-service -q "$1" status >/dev/null 2>&1; else systemctl -q is-active "$1.service"; fi; }
 
 check_computer() {
-    step "This computer"
-    case $(uname -m) in x86_64 | aarch64) ;; *) stop "$(uname -m): only 64 bit (amd64, arm64)" ;; esac
-    openrc || [ -d /run/systemd/system ] || stop "needs systemd, or OpenRC as on Alpine. Otherwise: \"Docker Compose\" in README.md."
+    step "System"
+    case $(uname -m) in x86_64 | aarch64) ;; *) stop "$(uname -m) is not supported, only amd64 and arm64" ;; esac
+    openrc || [ -d /run/systemd/system ] || stop "systemd or OpenRC (Alpine) is required. For other systems see \"Docker Compose\" in README.md."
     result "$PRETTY_NAME, $(uname -m)"
     [ "$(awk '/MemTotal|SwapTotal/ { kb += $2 } END { print int(kb / 1024) }' /proc/meminfo)" -ge 800 ] ||
-        say "  Warning: less than 800 MB of memory and swap, building may fail."
-    [ "$(df -Pm /var | awk 'NR == 2 { print $4 }')" -ge 4000 ] || say "  Warning: less than 4 GB free, building may fail."
+        say "  Warning: less than 800 MB of memory and swap, the build may fail."
+    [ "$(df -Pm /var | awk 'NR == 2 { print $4 }')" -ge 4000 ] || say "  Warning: less than 4 GB of free disk space, the build may fail."
 }
 
 # only at the first installation; saved when the program is there
 ask_login() {
     login=
-    part 2 "Settings page in the browser"
+    part 2 "Web interface"
     if [ -n "$installed" ]; then
         step "Update"
-        result "all settings stay"
+        result "keeps all settings"
         return 0
     fi
-    say "  Which speakers appear in AirPlay, their names, the loudest volume."
-    if [ ! -t 0 ]; then say "  Off without a terminal. Later: oldonos --login"; return 0; fi
-    ask_yes "Switch it on?" || { say "  It stays off. Later: oldonos --login"; return 0; }
+    say "  Configure speakers, AirPlay names and volume limits in the browser."
+    if [ ! -t 0 ]; then say "  Disabled (no terminal). Enable it later: sudo oldonos --login"; return 0; fi
+    ask_yes "Enable it?" || { say "  Disabled. Enable it later: sudo oldonos --login"; return 0; }
     while :; do
         forget_keys
-        printf '%sName %s[admin]%s: ' "$prompt" "$dim" "$normal"
+        printf '%sUser name %s[admin]%s: ' "$prompt" "$dim" "$normal"
         read -r login || stop
         login=${login:-admin}
-        case $login in *:*) say "  No colon in the name, please." ;; *) break ;; esac
+        case $login in *:*) say "  The user name must not contain a colon." ;; *) break ;; esac
     done
     while :; do
-        read_hidden "Password, at least 8 characters: "
+        read_hidden "Password (at least 8 characters): "
         password=$answer
         if [ ${#password} -lt 8 ]; then say "  Too short."; continue; fi
-        read_hidden "The same again: "
+        read_hidden "Repeat password: "
         [ "$password" != "$answer" ] || break
-        say "  Not the same, once more."
+        say "  Passwords do not match."
     done
 }
 
 save_login() {
     [ -n "$login" ] || return 0
-    step "Settings page"
+    step "Web interface"
     if page=$(printf '%s\n%s\n' "$login" "$password" | oldonos --login 2>>$LOG); then
         result "ok"
         page=${page##* }
     else
         page=
-        notice "could not be switched on. Try it again: oldonos --login"
+        notice "could not be enabled. Try again: sudo oldonos --login"
     fi
     password=
 }
@@ -269,7 +269,7 @@ find_missing() {
         dnf) need avahi-daemon avahi; need avahi-browse avahi-tools; need ip iproute ;;
         zypper) need avahi-daemon avahi; need avahi-browse avahi-utils; need ip iproute2 ;;
         apk) need avahi-daemon avahi; need avahi-browse avahi-tools; need dbus-daemon dbus; get="apk add" ;;
-        *) need avahi-daemon avahi-daemon; need avahi-browse avahi-browse; need ip ip; get="with the program of your system, install" ;;
+        *) need avahi-daemon avahi-daemon; need avahi-browse avahi-browse; need ip ip; get="install with your package manager:" ;;
     esac
 }
 
@@ -334,81 +334,81 @@ by_hand() {
 
 # before the search for speakers and other bridges: a closed firewall keeps their answers out
 prepare() {
-    step "What oldonos needs"
+    step "Dependencies"
     find_missing
     find_stopped
     find_closed
     if [ -z "$missing$off$closed" ]; then
-        result "all there"
+        result "installed"
     else
-        notice "not all there yet:"
+        notice "changes required:"
         [ -z "$missing" ] || say "  ${yellow}install$normal  $missing"
-        [ -z "$off" ] || say "  ${yellow}start$normal    $off $dim(now, and with the computer)$normal"
-        [ -z "$closed" ] || say "  ${yellow}open$normal      the ports in $firewall, else iPhones see the rooms but cannot connect:
+        [ -z "$off" ] || say "  ${yellow}start$normal    $off $dim(now and at boot)$normal"
+        [ -z "$closed" ] || say "  ${yellow}open$normal      ports in $firewall, otherwise iPhones cannot connect:
 $dim$(echo $closed | fold -s -w 62 | sed 's/^/            /')$normal"
         if [ -n "$missing" ] && [ -z "$manager" ]; then
-            stop "This script does not know how to install on $PRETTY_NAME. By hand, as root, then start this again:
+            stop "No supported package manager found on $PRETTY_NAME. Run this as root, then start the installer again:
 $(by_hand)"
-        elif ask_yes "Do this now?"; then
+        elif ask_yes "Apply these changes?"; then
             carry_out
         elif [ -n "$missing$off" ]; then
-            stop "Nothing was changed. By hand, as root, then start this again:
+            stop "Nothing was changed. Run this as root, then start the installer again:
 $(by_hand)"
         else
-            say "  The ports stay closed. Later: deploy/firewall.md"
+            say "  Ports not opened. See deploy/firewall.md"
         fi
     fi
     if ! local_way && ! openrc && ! podman_knows_quadlets; then
-        stop "$(podman --version) is too old: 4.4 or newer is needed. Look for a newer $PRETTY_NAME, or \"Docker Compose\" in README.md."
+        stop "$(podman --version) is too old, 4.4 or newer is required. See \"Docker Compose\" in README.md for an alternative."
     fi
     if local_way && ! ldconfig -p | grep -q 'libfdk-aac\.so\.2 '; then
-        say "  Note: no AAC encoder (libfdk-aac2t64, in Debian's non-free). It works without: README.md, \"Installation\"."
+        say "  Note: optional AAC encoder not installed (libfdk-aac2t64 from non-free), see README.md."
     fi
     interface=$(default_interface)
     [ ! -d "/sys/class/net/${interface:-none}/wireless" ] ||
-        say "  Warning: this computer is on Wi-Fi. That can congest the radio of the speakers; better use a cable."
+        say "  Warning: this computer uses Wi-Fi, which can cause dropouts. A wired connection is recommended."
 }
 
 # it starts the container with systemd
 podman_knows_quadlets() { podman --version | awk '{ split($3, v, "."); exit !(v[1] > 4 || v[1] == 4 && v[2] >= 4) }'; }
 
 carry_out() {
-    step "Preparing"
+    step "Applying changes"
     if [ -n "$missing" ] && ! work install_missing; then
         if [ "$manager" = apk ] && this_run | grep -q 'podman (no such package)'; then
             stop "
-podman is in the repository \"community\" of Alpine. Switch it on in /etc/apk/repositories (remove the # before it), then start this again."
+Podman is in Alpine's \"community\" repository. Enable it in /etc/apk/repositories (remove the leading #), then start the installer again."
         fi
         failed
     fi
     find_missing
-    [ -z "$missing" ] || stop "still missing:$missing"
+    [ -z "$missing" ] || stop "Still missing:$missing"
     find_stopped # some start with their installation
     start_stopped || failed
     find_stopped
-    [ -z "$off" ] || stop "still not running:$off"
+    [ -z "$off" ] || stop "Still not running:$off"
     open_closed || failed
     result "ok"
 }
 
 # two of them disturb each other and the speakers
 check_other_bridge() {
-    step "Another bridge"
+    step "Other bridges"
     if ! running oldonos && grep -q ':013F ' /proc/net/udp /proc/net/udp6 2>/dev/null; then
-        stop "Something on this computer uses UDP 319: another bridge or AirPlay 2 receiver. Stop it first."
+        stop "UDP port 319 is in use by another bridge or AirPlay 2 receiver on this computer. Stop it first."
     fi
     if ! others=$(deploy/other-bridge.sh); then
         notice "could not be checked"
-        ask "Never run two such bridges in one network. Is this the only one?" || stop "Nothing was installed."
+        ask "Only one bridge may run in a network. Is this the only one?" || stop "Nothing was installed."
         return 0
     fi
-    [ -z "$others" ] || stop "found on $(echo $others). Never run two in one network: stop that one first."
+    [ -z "$others" ] || stop "Another bridge is running on $(echo $others). Only one may run in a network: stop it first."
     result "none found"
 }
 
 close_firewall() {
     [ -e $OPENED ] || return 0
-    ask "Close the ports of the firewall again that this script has opened?" || return 0
+    ask "Close the firewall ports opened by this installer?" || return 0
     while read -r firewall zone port; do
         if [ "$firewall" = ufw ]; then
             ufw delete allow "$(echo "$port" | tr - :)"
@@ -455,12 +455,12 @@ check_speakers() {
     rooms=$(printf '%s\n' "$found" | sed -n '/^Players/,/^$/s/^  [^"]*"\(.*\)" -> .*/\1/p')
     helpers=$(printf '%s\n' "$found" | sed -n '/^Helper candidates/,/^$/p' | grep -c '^  [0-9]' || true)
     if [ -z "$rooms" ]; then
-        notice "none found. Switched on, same network?"
+        notice "none found. Are they powered on and in the same network?"
         ask "Install anyway?" || stop "Nothing was installed."
         return 0
     fi
     result "$(printf '%s\n' "$rooms" | paste -s -d , - | sed 's/,/, /g')"
-    [ "$helpers" -ge 2 ] || say "  Warning: only one Sonos found. There is no sound without a second one that is stopped, see README.md."
+    [ "$helpers" -ge 2 ] || say "  Warning: only one Sonos speaker found, at least two are required. See README.md."
 }
 
 # whether the file is one of ours, of any version
@@ -472,7 +472,7 @@ is_ours() {
 
 install_quadlet() {
     if [ -e $QUADLET ] && ! is_ours $QUADLET deploy/oldonos.container; then
-        notice "$QUADLET was changed by hand, it stays as it is. The new one to compare: deploy/oldonos.container"
+        notice "$QUADLET was modified and is kept. New version: deploy/oldonos.container"
         step "Installing"
     else
         install -m 644 deploy/oldonos.container $QUADLET
@@ -481,7 +481,7 @@ install_quadlet() {
 
 install_program() {
     if [ -n "$installed" ] && running oldonos && oldonos --status 2>/dev/null | grep -q '● playing'; then
-        ask "Music is playing and will stop. Go on?" || stop "Not installed."
+        ask "Music is playing and will be interrupted. Continue?" || stop "Nothing was installed."
     fi
     step "Installing"
     if local_way; then
@@ -525,12 +525,12 @@ install_all() {
     header
     choose_way
     ask_login
-    part 3 "This computer"
+    part 3 "System check"
     check_computer
     prepare
     check_other_bridge
     part 4 "Build from source"
-    say "  Takes some minutes. $([ -z "$installed" ] || echo "The installed oldonos goes on running. ")Everything in detail: $LOG"
+    say "  This takes a few minutes. $([ -z "$installed" ] || echo "oldonos keeps running meanwhile. ")Full log: $LOG"
     build
     part 5 "Speakers"
     check_speakers
@@ -538,42 +538,43 @@ install_all() {
     install_program
     if openrc; then log="cat /var/log/oldonos.log"; else log="journalctl -u oldonos"; fi
     step "Service"
-    stays_up || stop "does not run. Why, as root: $log"
-    result "runs"
+    stays_up || stop "oldonos does not start. See: sudo $log"
+    result "running"
     page=
     save_login
     say
     if [ -n "$rooms" ]; then
-        say "${green}Ready.$normal The rooms appear in the AirPlay list of the iPhone or Mac within a minute, e.g. as \"Office Sonos\"."
+        say "${green}Ready.$normal The rooms appear in AirPlay within a minute, e.g. as \"Office Sonos\"."
     else
-        say "${green}Ready,$normal but no Sonos without AirPlay was found. oldonos goes on looking for them; they have to be in the same network."
+        say "${green}Ready,$normal but no compatible Sonos speaker was found yet. oldonos keeps searching."
     fi
     if [ -n "$page" ]; then
-        say "  Settings       $bold$page$normal as \"$login\""
+        say "  Web interface  $bold$page$normal (user \"$login\")"
         say "  New password   sudo oldonos --login"
     else
-        say "  Settings       sudo oldonos --login, for the page in the browser"
+        say "  Web interface  sudo oldonos --login"
     fi
-    say "  What it does   sudo oldonos --status"
+    say "  Status         sudo oldonos --status"
     say "  Update         ./install.sh update"
     if local_way; then
-        [ ! -d debs-previous ] || say "  Way back       sudo apt install --allow-downgrades ./debs-previous/*.deb"
+        [ ! -d debs-previous ] || say "  Roll back      sudo apt install --allow-downgrades ./debs-previous/*.deb"
     elif podman image exists $IMAGE:previous; then
-        say "  Way back       sudo podman tag $IMAGE:previous $IMAGE:latest, then restart the service oldonos"
+        say "  Roll back      sudo podman tag $IMAGE:previous $IMAGE:latest && sudo $(if openrc; then echo "rc-service oldonos restart"; else echo "systemctl restart oldonos"; fi)"
     fi
+    say "  Free space     sudo podman image prune (about 1 GB of build files; the next update takes longer)"
     say "  Help           $PAGE/issues"
 }
 
 uninstall() {
     find_system
     [ -n "$installed" ] || { close_firewall; stop "oldonos is not installed."; }
-    ask "Remove oldonos? Music in its rooms stops." || stop "Nothing was changed."
+    ask "Remove oldonos? Playback stops." || stop "Nothing was changed."
     if local_way; then
         how=remove
-        ! ask "Delete its settings, too (/var/lib/oldonos)?" || how=purge
+        ! ask "Delete the settings as well (/var/lib/oldonos)?" || how=purge
         systemctl stop oldonos || true
         apt-get $how -y oldonos oldonos-airplay
-        kept=", debs/ in this folder, libraries (apt autoremove)"
+        kept=", debs/, libraries (apt autoremove)"
     else
         if openrc; then
             rc-service oldonos stop || true
@@ -584,20 +585,20 @@ uninstall() {
         fi
         rm -f $COMMAND
         podman rmi -f $IMAGE:latest $IMAGE:previous >/dev/null 2>&1 || true
-        if ask "Delete its settings, too ($DATA)?"; then rm -rf $DATA; fi
+        if ask "Delete the settings as well ($DATA)?"; then rm -rf $DATA; fi
         kept=
     fi
     close_firewall
-    say "Removed. Still there: the packages of the system it needed (podman, avahi)$kept, and images
-podman used for building, about 2 GB (podman image prune -a removes all images that are not in use, also those of others)."
+    say "Removed. Kept: system packages (podman, avahi)$kept and build files.
+To free about 2 GB: sudo podman image prune -a (removes all unused images, including those of other programs)"
 }
 
 # as the one the folder belongs to: root would leave files there that this user cannot change
 get_newest() {
-    say "Getting the newest version"
+    say "Downloading the latest version"
     if [ "$(id -u)" = 0 ] && [ -n "${SUDO_USER:-}" ]; then set -- sudo -u "$SUDO_USER"; else set --; fi
     "$@" git pull --ff-only || stop "
-That did not work, nothing was changed. Install what is in this folder: ./install.sh"
+The update could not be downloaded, nothing was changed. To install the current version: ./install.sh"
 }
 
 task=install verbose=
@@ -613,8 +614,8 @@ if [ $task = update ]; then
     exec ./install.sh $verbose # which may be a new one
 fi
 if [ "$(id -u)" != 0 ]; then
-    command -v sudo >/dev/null 2>&1 || stop "Start it as root: su, then $PWD/install.sh $*"
-    say "This needs the rights of the administrator."
+    command -v sudo >/dev/null 2>&1 || stop "Run this as root: $PWD/install.sh $*"
+    say "Administrator rights are required."
     exec sudo ./install.sh "$@"
 fi
 choose_look

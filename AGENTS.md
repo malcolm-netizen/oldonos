@@ -27,6 +27,12 @@ rooms.
 
 No series of small versions: collect the changes, check them completely, then publish one.
 
+Before a version is published: `X.Y.Z-alpha.N` for tests in our own network, `X.Y.Z-beta.N` for a public test, after the user's OK. Never go from beta back to
+alpha of the same version, package managers take that for a downgrade.
+
+Texts for users (installer, web interface, commands, README) use the usual terms of software: "enable", "manually", "maximum volume", "tested",
+not "switch on", "by hand", "loudest volume", "tried".
+
 The main system is Debian 13 (and Raspberry Pi OS 13): install, update and uninstall are tried there before every version. The
 container (`install.sh` on every other Linux) is supported without that promise.
 

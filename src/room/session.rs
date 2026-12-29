@@ -450,10 +450,10 @@ impl Session {
                 ctx.radio.count(&self.room.player.uuid, count.packets, count.again, now)
             };
             match change {
-                Some(Change::Busy) if !ctx.radio.aac => ctx.events.add(Kind::Warning, "", "", "radio busy, no AAC encoder to spare it"),
-                Some(Change::Calm) if !ctx.radio.aac => ctx.events.add(Kind::Good, "", "", "radio calm again"),
-                Some(Change::Busy) => ctx.events.add(Kind::Warning, "", "", "radio busy, all rooms get AAC until it is calm"),
-                Some(Change::Calm) => ctx.events.add(Kind::Good, "", "", "radio calm again, each room gets its own format from its next song on"),
+                Some(Change::Busy) if !ctx.radio.aac => ctx.events.add(Kind::Warning, "", "", "radio congested, no AAC encoder to reduce the load"),
+                Some(Change::Calm) if !ctx.radio.aac => ctx.events.add(Kind::Good, "", "", "radio recovered"),
+                Some(Change::Busy) => ctx.events.add(Kind::Warning, "", "", "radio congested, all rooms switch to AAC until it recovers"),
+                Some(Change::Calm) => ctx.events.add(Kind::Good, "", "", "radio recovered, each room returns to its own format with the next song"),
                 None => {}
             }
         }

@@ -23,16 +23,16 @@ use crate::speakers::{mesh, soap, ssdp};
 const HELP: &str = "
 usage: oldonos OPTION
 
-  --status    what every room does: song, connection, address
-  --log       what happened: starts, songs, trouble
-  --refresh   look for speakers now, not only every few minutes
-  --network   how the speakers are connected: cable or through which other one
-  --debug     the detailed log, live until Ctrl-C
-  --report    versions, speakers, settings and the last problems, to send to somebody who helps; without names and addresses
-  --login     name and password of the settings page in the browser: set them, or new ones
-  --no-login  switch the settings page off
-  --version   the version
-  --help      this text
+  --status    state of every room: song, connection, address
+  --log       event log: starts, songs, problems
+  --refresh   search for speakers now
+  --network   how each speaker is connected: wired or via another speaker
+  --debug     detailed live log, stop with Ctrl-C
+  --report    report for support requests: versions, speakers, settings, recent problems; no room names or addresses
+  --login     enable the web interface, or change its user name and password
+  --no-login  disable the web interface
+  --version   show the version
+  --help      show this help
 ";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -88,7 +88,7 @@ fn parse(mut args: impl Iterator<Item = String>, data: String) -> Result<(Action
             }
         }
     }
-    Ok((action.ok_or("which option?")?, data.into()))
+    Ok((action.ok_or("no option given")?, data.into()))
 }
 
 pub fn main(args: impl Iterator<Item = String>) -> i32 {
@@ -107,17 +107,17 @@ pub fn main(args: impl Iterator<Item = String>) -> i32 {
         Action::Help => show(&(display.logo("") + HELP)),
         Action::Status => show_status(&data, "status", &display),
         Action::Refresh => {
-            eprintln!("looking for speakers, this takes some seconds ...");
+            eprintln!("searching for speakers ...");
             show_status(&data, "refresh", &display)
         }
         Action::Network => {
-            eprintln!("asking the speakers, this takes some seconds ...");
+            eprintln!("querying speakers ...");
             show_network(&data, &display)
         }
         Action::Log => show_log(&data, &display),
         Action::Debug => show_debug(&data, &display),
         Action::Report => {
-            eprintln!("asking the speakers, this takes some seconds ...");
+            eprintln!("querying speakers ...");
             show(&problem_report::create(&data))
         }
         Action::Login => set_login(&data).and_then(|text| show(&text)),
@@ -150,7 +150,7 @@ fn show(text: &str) -> Result<(), String> {
 fn ask(data: &Path, question: &str) -> Result<impl Iterator<Item = String>, String> {
     let stream = socket::ask(data, question).map_err(|e| match e.kind() {
         ErrorKind::NotFound | ErrorKind::ConnectionRefused => "oldonos is not running".to_string(),
-        ErrorKind::PermissionDenied => "only for the administrator, try it with sudo".into(),
+        ErrorKind::PermissionDenied => "permission denied, try sudo".into(),
         _ => format!("no connection to the service: {e}"),
     })?;
     Ok(BufReader::new(stream).split(b'\n').map_while(Result::ok).map(|line| String::from_utf8_lossy(&line).into_owned()))
@@ -228,25 +228,25 @@ fn set_login(data: &Path) -> Result<String, String> {
     if config.http_port == 0 {
         return Err("the web server is off: \"http_port\" is 0 in config.json".into());
     }
-    let user = read_line("Name for the settings page [admin]: ", false)?.trim().to_string();
-    let password = read_line("Password, at least 8 characters: ", true)?;
-    if std::io::stdin().is_terminal() && read_line("The same again: ", true)? != password {
-        return Err("the two passwords are not the same, nothing was changed".into());
+    let user = read_line("User name [admin]: ", false)?.trim().to_string();
+    let password = read_line("Password (at least 8 characters): ", true)?;
+    if std::io::stdin().is_terminal() && read_line("Repeat password: ", true)? != password {
+        return Err("passwords do not match, nothing was changed".into());
     }
     let new = Login::new(if user.is_empty() { "admin" } else { &user }, &password)?;
     new.save(data).map_err(|e| match e.kind() {
-        ErrorKind::PermissionDenied => "only for the administrator, try it with sudo".into(),
+        ErrorKind::PermissionDenied => "permission denied, try sudo".into(),
         _ => format!("cannot be saved: {e}"),
     })?;
     let ip = config.local_ip.or_else(|| local_ip_toward(Ipv4Addr::new(192, 0, 2, 1)).ok()).unwrap_or(Ipv4Addr::LOCALHOST);
-    Ok(format!("Saved. The settings page: http://{ip}:{}/settings\n", config.http_port))
+    Ok(format!("Saved. Web interface: http://{ip}:{}/settings\n", config.http_port))
 }
 
 fn remove_login(data: &Path) -> Result<String, String> {
     match std::fs::remove_file(login::path(data)) {
-        Ok(()) => Ok("The settings page is off.\n".into()),
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok("The settings page was off already.\n".into()),
-        Err(e) if e.kind() == ErrorKind::PermissionDenied => Err("only for the administrator, try it with sudo".into()),
+        Ok(()) => Ok("Web interface disabled.\n".into()),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok("The web interface is already disabled.\n".into()),
+        Err(e) if e.kind() == ErrorKind::PermissionDenied => Err("permission denied, try sudo".into()),
         Err(e) => Err(e.to_string()),
     }
 }

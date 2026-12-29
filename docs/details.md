@@ -21,14 +21,14 @@ A session uses the native Sonos transport (from [AirConnect-Sonos](https://githu
 2. Join it to a *helper*, another Sonos that is stopped, with the bridge as source of audio and time.
 3. Send the audio. After 3 s (at once after its button was pressed, or with a helper that plays already) make the speaker its own coordinator (*promotion*) and give the helper back.
 4. When AirPlay stops for more than 8 s (longer after its button was pressed, see *Buttons of the speaker*), restore the speaker: alone, stopped, with its former source, volume and mute state. Then ask it for
-   these; if it accepted the commands but did not follow, do it once more and write it into the detailed log ("accepted, but ...").
+   these; if it accepted the commands but did not follow, retry once and record it in the detailed log ("accepted, but ...").
 
-**Several rooms at once.** Only the first room needs a stopped helper, for about 4 s. It is one whose speaker has a cable, if there is one.
-The others wait up to 8 s without touching their speakers, then they get their helper, too: usually the first room itself, which goes on playing.
+**Several rooms at once.** Only the first room needs a stopped helper, for about 4 s. It is one whose speaker is wired, if there is one.
+The others wait up to 8 s without touching their speakers, then they get a helper as well: usually the first room itself, which keeps playing.
 
 A helper is chosen in this order: a free speaker, one that helps another room already (two rooms at most), one whose own room is about to
 start, one that plays for another room. A speaker with native AirPlay is taken last, because AirPlay may be starting it at the same
-moment. After a failed start the next try waits for a helper of its own.
+moment. After a failed start, the next attempt waits for a dedicated helper.
 
 **Protecting the network.** Sending everything again to a speaker on a congested way makes it worse, so:
 
@@ -63,14 +63,14 @@ What is known about the speakers and how sure it is: [docs/protocol.md](protocol
 marked ® after a restart. An invalid file is reported and ignored; at the start it keeps the service
 from coming up.
 
-The settings page (`/settings` on `http_port`) changes `exclude`, `include`, `helper_exclude`, `names`, `volume_max` (also of single rooms) and `follow_speaker`; it keeps everything
-else in the file. Name and password: `web-login.json` in the data directory, the password only as PBKDF2.
+The web interface (`/settings` on `http_port`) changes `exclude`, `include`, `helper_exclude`, `names`, `volume_max` (also of single rooms) and `follow_speaker`; it keeps everything
+else in the file. User name and password hash (PBKDF2) are stored in `web-login.json` in the data directory.
 
 | key | default | meaning |
 |---|---|---|
 | `include` / `exclude` | `[]` | only these zone names / all but these get a player |
 | `helper_exclude` | `[]` | zone names that are never borrowed as a helper, e.g. a soundbar that plays the TV. Without another helper the room does not start (`no free helper`) |
-| `native_airplay` | `"skip"` | `"bridge"`: speakers with native AirPlay get a player, too. They are then in the AirPlay list twice, start after all other rooms, and still help only if nobody else can. Tried with one Play:5: in step, but every room is one more stream for the sending device; if that one is on Wi-Fi, it can be too much for it |
+| `native_airplay` | `"skip"` | `"bridge"`: speakers with native AirPlay get a player, too. They are then in the AirPlay list twice, start after all other rooms, and still help only if nobody else can. Tested with one Play:5: in sync, but every room is one more stream for the sending device; if that one is on Wi-Fi, it can be too much for it |
 | `names` | `{}` | AirPlay name per zone: `{"Living Room": "Lounge"}` |
 | `name_suffix` | `"Sonos"` | AirPlay name = zone name + suffix |
 | `seed_ips` | `[]` | addresses to ask in addition, for networks that block multicast |
@@ -108,7 +108,7 @@ Rooms are named after their zone, `"Büro"` → `buero`, in files, logs and `tim
 
 ## Buttons of the speaker
 
-Off by default: `"follow_speaker": true` in `config.json` switches it on, without a restart, also for rooms that play.
+Off by default: `"follow_speaker": true` in `config.json` enables it without a restart, also for playing rooms.
 
 | At the speaker or in the Sonos app | What happens |
 |---|---|
@@ -116,30 +116,30 @@ Off by default: `"follow_speaker": true` in `config.json` switches it on, withou
 | mute, unmute | the sender's volume goes to mute, and back to the former one |
 | pause while it plays | the sender pauses, and with it all rooms of the group |
 | play (the same button) | the sender plays again; sound was back 1.7 to 2.1 s after the button (Play:3 with a Sub) |
-| play/pause while the sender is paused from its own side and the room still has its session | the sender plays (read in the code, not tried) |
+| play/pause while the sender is paused from its own side and the room still has its session | the sender plays (derived from the code, not tested) |
 | next, previous song | not offered for our stream |
 | something else chosen for this room | the sender is not paused, the room is left alone |
 
-Tried on real speakers: volume, pause and play, and that next and previous are not offered. The rest is read in the code.
+Tested on real speakers: volume, pause and play, and that next and previous are not offered. The rest is derived from the code.
 
 **It needs**
 
 - `http_port` not `0`, reachable from the speakers ([firewall](../deploy/firewall.md)): they report there. Without the reports the slider
-  does not follow; a pause is still noticed by asking the speaker (read in the code, not tried).
+  does not follow; a pause is still detected by polling the speaker (derived from the code, not tested).
 - For pause and play: `source_token` `"helper"` and another Sonos with a line-in (e.g. a Play:5; a Play:3 or Playbar has none), see
   `docs/protocol.md`, "Becoming its own coordinator". Without one the log says `source=empty` at the promotion and only the volume follows.
-  The same while the bridge has that source switched off after trouble (`blame_window_s`).
+  The same applies while the bridge has disabled that source after errors (`blame_window_s`).
 - The receiver `oldonos-airplay` of this version.
 
-**How long a paused room is kept:** 5 min from the press of its button, so that play goes on at once; then the speaker is restored and
+**How long a paused room is kept:** 5 min from the press of its button, so that playback resumes immediately; then the speaker is restored and
 stays stopped. Only the room whose button was pressed: the others, and a pause made on the iPhone, have the usual 8 s once the sender has
 disconnected. Also if you remove that room in AirPlay while it is paused, its speaker stays borrowed for that time.
 
 **Known limits**
 
 - A sender that does not pause leaves that speaker silent until the next song (needs `sonos_metadata_refresh` `"repromote"`).
-- Tried with an iPhone; the volume also with a HomePod as the sender (without a Sonos, `docs/measured.md`, "Volume back to the sender").
-  Stereo pairs and surround sets are not tried.
+- Tested with an iPhone; the volume also with a HomePod as the sender (without a Sonos, `docs/measured.md`, "Volume back to the sender").
+  Stereo pairs and surround sets are not tested.
 
 **A room or its Sub stays silent**
 
@@ -160,7 +160,7 @@ disconnected. Also if you remove that room in AirPlay while it is paused, its sp
 
 ## Formats
 
-Every room has a receiver, a format and a buffer of its own; two people can hear different music in two rooms. With `format: "auto"`:
+Every room has its own receiver, format and buffer, so different rooms can play different music. With `format: "auto"`:
 
 | AirPlay delivers | The speaker gets | Mbit/s |
 |---|---|---|
@@ -169,7 +169,7 @@ Every room has a receiver, a format and a buffer of its own; two people can hear
 | anything else: other apps, a pause, the first moment of a song | made by the bridge from PCM: ALAC, 44.1 kHz, 16 bit; AAC if the source is AAC | about 0.9 |
 
 With `"alac"`, `"aac"` (320 kbit/s) or `"pcm"` (1.4 Mbit/s) the bridge makes the same for all rooms. The iPhone is offered both codecs with
-both rates in stereo and chooses itself, one rate for the whole group. In our tests Apple Music sent AAC, also with lossless switched on. AirPlay has no 96 kHz.
+both rates in stereo and chooses itself, one rate for the whole group. In our tests Apple Music sent AAC, also with lossless enabled. AirPlay has no 96 kHz.
 
 **AAC of the bridge's own** needs the encoder of the system, `libfdk-aac.so.2`; the log says at the start whether it was found. Without it ALAC is sent
 instead, also with `"aac"`, and the change of all rooms to AAC (below) does not happen.
@@ -179,8 +179,8 @@ the same way.** The music of both is 2.5 ms apart in the simulation; about 14 ms
 is corrected. So much can be heard twice or be missing at such a change.
 
 The format may change within a song, without a gap. **Only the radio is shared:** if a room has to repeat 8 % of its packets for 6 s, or
-its way is congested, *all* rooms get AAC at once, Apple's or our own. It has to be calm for 2 minutes (4, 8 ... up to 32 if the trouble
-comes back soon), then each room goes back with its next song. Without titles it stays with AAC until the next start.
+its way is congested, *all* rooms get AAC at once, Apple's or our own. After 2 minutes without congestion (4, 8 ... up to 32 if it
+returns soon), each room switches back with its next song. Without titles it stays with AAC until the next start.
 `--status` shows what each room receives and sends, `--log` when that changes.
 
 A frame of ALAC made by the bridge lasts 93 ms and has to be complete before it is sent. This time is taken from the buffer (`hold_ms`).
@@ -189,7 +189,7 @@ A frame of ALAC made by the bridge lasts 93 ms and has to be complete before it 
 
 `oldonos --help` lists those for every day; [README](../README.md). They ask the running service through a socket in the data directory,
 nothing of it can be reached from the network. Upper and lower case do not matter. Colours are only used in a terminal; `NO_COLOR=1`
-switches them off. For the system and for finding a fault there are three more, `--data DIR` names another data directory:
+switches them off. Three more commands are for the system and for debugging, `--data DIR` names another data directory:
 
 | Command | |
 |---|---|
@@ -201,11 +201,11 @@ switches them off. For the system and for finding a fault there are three more, 
 the root of SonosNet's spanning tree (speakers near each other may talk directly), how well the two hear each other (below 15 is weak,
 in yellow) and how fast it accepts a connection, 20 times in 4 s. A speaker without these pages is "unknown".
 
-`oldonos --report` asks the speakers itself, too, and always writes the same parts: versions, speakers, settings, the last 20 problems of the
+`oldonos --report` asks the speakers itself, too, and always writes the same parts: versions, speakers, settings, the 20 most recent problems of the
 short log. `System` is S1 or S2, `Software` the version the Sonos app shows and the longer one behind it, both as the speaker reports them;
 "?" is what it does not report. Rooms are numbers, the same in all parts of one report. Addresses, IDs, songs and texts of the user are left out.
 
-The detailed log (`--debug`, `journalctl`) has everything that is needed to find a fault afterwards, with milliseconds; lines of the
+The detailed log (`--debug`, `journalctl`) has everything needed for debugging, with milliseconds; lines of the
 short one are marked `[user]` there. A `--debug` ends when two newer ones were started. The `sender:` in it is what the device says
 about itself: in a group the name may be that of another one. What `--status` and `--log` say:
 
@@ -217,7 +217,7 @@ about itself: in a group the name may be that of another one. What `--status` an
 | `started in 870 ms` | from the request of AirPlay to the start of the stream |
 | `stopped after 31 min, 22 of 327,057 packets sent again, at most 8 within 5 s` | all sessions since AirPlay asked for the room; the Sub is not counted |
 | `weak connection` | within 5 s a third of the packets sent again, or one lost for good because it was asked for too late; in the log every 10 minutes at most |
-| `no sound from the sender` | AirPlay has delivered nothing for 2 s: a pause, or a fault before the bridge; in the log if it was 20 s or more |
+| `no sound from the sender` | AirPlay has delivered nothing for 2 s: a pause, or a problem before the bridge; in the log if it was 20 s or more |
 | `connection congested` | see *Protecting the network* |
 | `native AirPlay` | the speaker says so itself (mDNS), it needs no player; see the setting `native_airplay` |
 
@@ -266,17 +266,17 @@ match the Sonos to the **first**. Put the microphone at the same distance from b
 | `nqptp does not run` | UDP 319/320 in use by another PTP daemon |
 | `avahi-browse timed out` | avahi drowns in container interfaces: `allow-interfaces=<LAN interface>` in `avahi-daemon.conf` |
 | `slow start` | how long the room waited for its own speaker and for a helper, and which speakers could not help |
-| `no free helper` | every other speaker plays something else or is grouped, and no room plays yet; the start is retried |
+| `no free helper` | all other speakers are in use or grouped, and no room is playing yet; the start is retried |
 | `open ERROR ... timed out` | the speaker does not answer: power, radio |
 | `receiver has not polled the clock`, `receiver hangs` | the speaker stopped playing, whatever UPnP says; the session is rebuilt |
 | `the way to the speaker is congested` | it asked for 90 % of the packets again within 5 s, twice in a row; new session after 15 s or more. Often: look at which speaker relays for it (`oldonos --network`), see `docs/protocol.md`, "Radio" |
 | `emergency brake` | several rooms were lost at once, so it is the network: it gets 30 s of rest, then the rooms come back one by one; a new start waits as well |
 | slider does not follow the speaker | `follow_speaker`; the speakers cannot reach `http_port` |
-| `the speaker does not report what is done there` | it refused the `SUBSCRIBE` or did not answer; tried again after 60 s |
+| `the speaker does not report what is done there` | it refused the `SUBSCRIBE` or did not answer; retried after 60 s |
 | `at the speaker: ..., but shairport-sync does not listen` | the receiver is older than the bridge or does not run |
 | `the speaker takes no audio, paused by its button?` | noticed at a new title; the room gets a new session |
 | `restarted its software` | the speaker did that by itself, seen after 3 minutes without audio |
-| `slow answer: 192.0.2.11 took 1240 ms` | a speaker took 0.5 s or more for a command, usually it is some ms: busy or badly connected; several at once: congested network |
+| `slow answer: 192.0.2.11 took 1240 ms` | a speaker took 0.5 s or more for a command, normally a few ms: busy or poorly connected; several at once: congested network |
 | `rtx: 58 packets sent again` | packets lost on the radio; silent only if this takes longer than `lead_ms`; `slowed down`: they had to wait, see "Protecting the network" |
 | dropouts in several rooms at once, `under=`/`drop=` rise | the source: track change, sending device |
 | dropouts in one room | radio, see below; or a speaker on the cable of a Wi-Fi repeater: take the cable out or connect it to the router itself |

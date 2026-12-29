@@ -28,23 +28,23 @@
   .bad { color: light-dark(#b00020, #ff8a8a); }
 </style>
 <h1>oldonos settings</h1>
-<p><a href="https://github.com/malcolm-netizen/oldonos#readme" target="_blank" rel="noopener noreferrer">README: how it works, help and updates</a></p>
+<p><a href="https://github.com/malcolm-netizen/oldonos#readme" target="_blank" rel="noopener noreferrer">Documentation and help</a></p>
 <form id="form">
   <section id="speakers">
     <h2>Speakers</h2>
-    <p>A room that starts needs another speaker for a few seconds. One that must never be disturbed, such as a soundbar with the TV, need not help.</p>
+    <p>To start a room, oldonos briefly uses another idle speaker as a helper. Exclude speakers that must not be interrupted, such as a soundbar connected to a TV.</p>
   </section>
   <section>
-    <h2>All rooms</h2>
+    <h2>Defaults for all rooms</h2>
     <div>
-      <label>Loudest volume, if a room has none of its own <input type="range" id="volume" min="1" max="100"> <output id="percent" for="volume"></output></label>
-      <label>Buttons and volume of the speaker also control the iPhone or Mac <input type="checkbox" id="follow"></label>
+      <label>Maximum volume <input type="range" id="volume" min="1" max="100"> <output id="percent" for="volume"></output></label>
+      <label>Speaker buttons and volume control the iPhone or Mac <input type="checkbox" id="follow"></label>
     </div>
   </section>
 </form>
 <section>
-  <h2>Something does not work?</h2>
-  <p>A report with versions, speakers, settings and the last problems, for whoever helps you. It has no names of rooms, no addresses and no songs, and nothing is sent.</p>
+  <h2>Troubleshooting</h2>
+  <p>Create a report with versions, speakers, settings and recent problems for a support request. It contains no room names, addresses or songs, and is not sent automatically.</p>
   <button type="button" id="report">Create report</button> <button type="button" id="copy" hidden>Copy</button> <span id="reported" role="status"></span>
   <textarea id="text" aria-label="Report" readonly hidden rows="16"></textarea>
 </section>

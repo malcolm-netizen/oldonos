@@ -83,7 +83,7 @@ fn speaker(m: &Member, found: &Discovery, rooms: &Rooms) -> [String; 5] {
     } else if plan.players.iter().any(|p| p.uuid == m.uuid) {
         "bridged".into()
     } else if plan.native.contains(&m.uuid) {
-        "AirPlay of its own".into()
+        "native AirPlay".into()
     } else {
         plan.skipped.iter().find(|(uuid, _)| *uuid == m.uuid).map_or("?".into(), |(_, why)| rooms.without_names(why))
     };
@@ -128,7 +128,7 @@ fn settings(raw: &Value, rooms: &Rooms) -> String {
         };
         out += &format!("  {key}: {shown}\n");
     }
-    if out.is_empty() { "  none, all as delivered\n".into() } else { out }
+    if out.is_empty() { "  defaults\n".into() } else { out }
 }
 
 fn problems(events: &[Event], rooms: &Rooms) -> String {
@@ -164,10 +164,10 @@ fn write(head: &str, raw: &Result<Value, String>, found: &Result<Discovery, Stri
     let rooms = Rooms::new(found.as_ref().ok());
     let list = found.as_ref().map_or_else(|e| format!("  search failed: {}\n", rooms.without_names(e)), |found| speakers(found, &rooms));
     let unknown = found.as_ref().ok().and_then(|found| found.native_unknown.as_ref());
-    let unknown = unknown.map_or(String::new(), |why| format!("  who has AirPlay is unknown: {}\n", rooms.without_names(why)));
+    let unknown = unknown.map_or(String::new(), |why| format!("  detection of native AirPlay failed: {}\n", rooms.without_names(why)));
     // what is wrong in it may quote anything
-    let settings = raw.as_ref().map_or("  config.json has a mistake\n".into(), |raw| settings(raw, &rooms));
-    format!("{head}\nSpeakers\n{list}{unknown}\nSettings\n{settings}\nLast problems\n{}", problems(events, &rooms))
+    let settings = raw.as_ref().map_or("  config.json is invalid\n".into(), |raw| settings(raw, &rooms));
+    format!("{head}\nSpeakers\n{list}{unknown}\nSettings\n{settings}\nRecent problems\n{}", problems(events, &rooms))
 }
 
 fn read_settings(data: &Path) -> Result<Value, String> {
@@ -214,7 +214,7 @@ mod tests {
         let events = [
             event(Kind::Song, "Büro", "Some Song – Some Band"),
             event(Kind::Bad, "Büro + Sub", "Kitchen at 192.168.1.24, RINCON_000000000A0101400 stopped answering."),
-            event(Kind::Warning, "", "radio busy"),
+            event(Kind::Warning, "", "radio congested"),
             event(Kind::Bad, "Gone", "x"),
         ];
         let names: Vec<String> = found.topology.members().map(|m| m.zone_name.clone()).filter(|name| !name.is_empty()).collect();
@@ -222,9 +222,9 @@ mod tests {
         for private in names.iter().map(String::as_str).chain(["192.168", "RINCON", "Secret", "somebody", "Smith", "Grandma", "Attic", "Song", "Gone"]) {
             assert!(!text.contains(private), "{private} in\n{text}");
         }
-        for part in ["S2      27.3 (86.11-1)", "bridged", "AirPlay of its own", "bonded", "excluded by config", "volume_max: 60", "format: \"auto\"",
+        for part in ["S2      27.3 (86.11-1)", "bridged", "native AirPlay", "bonded", "excluded by config", "volume_max: 60", "format: \"auto\"",
             "names: 1 set", "local_ip: set", "seed_ips: 1 set", "default {\"lead_ms\":300}", "{\"volume_max\":40}", "a room that is not there",
-            "at ADDRESS, ID stopped answering.", "all: radio busy", "no answer from ADDRESS"] {
+            "at ADDRESS, ID stopped answering.", "all: radio congested", "no answer from ADDRESS"] {
             assert!(text.contains(part), "{part} not in\n{text}");
         }
     }
@@ -232,8 +232,8 @@ mod tests {
     #[test]
     fn also_when_little_is_known() {
         let text = write("head\n", &Err("invalid: Secret".into()), &Err("no answer from 192.168.1.24".into()), &[]);
-        assert_eq!(text, "head\n\nSpeakers\n  search failed: no answer from ADDRESS\n\nSettings\n  config.json has a mistake\n\nLast problems\n  none\n");
-        assert!(write("", &Ok(json!({})), &Err(String::new()), &[]).contains("all as delivered"));
+        assert_eq!(text, "head\n\nSpeakers\n  search failed: no answer from ADDRESS\n\nSettings\n  config.json is invalid\n\nRecent problems\n  none\n");
+        assert!(write("", &Ok(json!({})), &Err(String::new()), &[]).contains("  defaults"));
     }
 
     #[test]

@@ -1,7 +1,7 @@
 # Tests and measurements
 
 All in one household, December 2026: Play:1, Play:3 (one with a Sub), Playbar and Play:5, an iPhone with Apple Music as the sender, the bridge
-on a small computer with a cable unless noted. No guarantee for other homes.
+on a small computer with a wired connection unless noted. No guarantee for other homes.
 
 | Test | Result |
 |---|---|
@@ -11,13 +11,13 @@ on a small computer with a cable unless noted. No guarantee for other homes.
 | Apple's AAC passed on, six rooms | 0.2 to 0.3 Mbit/s per room instead of 1.4 as PCM |
 | Computing time, six rooms | about 8 % of a core of a small server |
 | Memory, six rooms with all receivers | 111 to 117 MB, not growing |
-| Raspberry Pi Zero 2 W over Wi-Fi, six rooms | plays, but with dropouts; use a cable |
+| Raspberry Pi Zero 2 W over Wi-Fi, six rooms | plays, but with dropouts; use a wired connection |
 
 **Not tested:** sessions longer than 6 h 46 min, stereo pairs, surround sets, the S1 system.
 
 ## Radio
 
-| On the cable | Rooms | Result |
+| Wired | Rooms | Result |
 |---|---|---|
 | two speakers | six and a Sub, 90 min | five rooms at most 0.03 % sent again, one 1.4 % |
 | one speaker | five and a Sub | breaks down within 5 s, the bridge stops three rooms |

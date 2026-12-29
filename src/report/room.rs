@@ -177,7 +177,7 @@ impl Report {
     /// Somebody else uses the speaker.
     pub fn taken(&self) {
         *lock(&self.state) = State::default();
-        self.event(Kind::Quiet, None, "plays something else now, left alone");
+        self.event(Kind::Quiet, None, "now playing something else, released");
     }
 
     /// May be called again and again.

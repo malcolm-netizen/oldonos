@@ -108,8 +108,8 @@ fn changed(raw: &Value, zones: &[Zone], change: &Value) -> Result<Value, String>
         }
     }
     for (slug, wanted) in change.get("speakers").and_then(Value::as_object).into_iter().flatten() {
-        let zone = zones.iter().find(|z| slugify(&z.name) == *slug).ok_or(format!("{slug}: this speaker is no longer there"))?;
-        let on = |key: &str| wanted.get(key).map(|v| v.as_bool().ok_or(format!("{}: {key}: not true or false", zone.name))).transpose();
+        let zone = zones.iter().find(|z| slugify(&z.name) == *slug).ok_or(format!("{slug}: speaker not found"))?;
+        let on = |key: &str| wanted.get(key).map(|v| v.as_bool().ok_or(format!("{}: {key}: must be true or false", zone.name))).transpose();
         if let Some(shown) = on("shown")? {
             if listed(&before.exclude, slug) == shown {
                 set_listed(&mut raw, "exclude", &zone.name, !shown);
@@ -129,9 +129,9 @@ fn changed(raw: &Value, zones: &[Zone], change: &Value) -> Result<Value, String>
             }
         }
         if let Some(name) = wanted.get("airplay_name") {
-            let name = name.as_str().ok_or(format!("{}: the name is no text", zone.name))?.trim();
+            let name = name.as_str().ok_or(format!("{}: the name must be text", zone.name))?.trim();
             if clean_airplay_name(name) != name || name.len() > LONGEST_NAME {
-                return Err(format!("{}: the name in AirPlay is too long or contains a quotation mark or backslash", zone.name));
+                return Err(format!("{}: the AirPlay name is too long or contains a quotation mark or backslash", zone.name));
             }
             if before.names.get(slug).map_or("", String::as_str) != name {
                 if let Some(names) = raw.entry("names").or_insert_with(|| json!({})).as_object_mut() {
@@ -174,10 +174,10 @@ impl SettingsPage {
     pub fn answer(&self, request: &Request) -> Reply {
         let sig = file_sig(&login::path(&self.data));
         if sig.is_none() {
-            return text("404 Not Found", "The settings page is off. To switch it on, on the computer with oldonos: sudo oldonos --login");
+            return text("404 Not Found", "The web interface is disabled. To enable it, run on the oldonos computer: sudo oldonos --login");
         }
         if !self.allows(sig, &request.authorization) {
-            return text("401 Unauthorized", "Name and password are needed. To set new ones: sudo oldonos --login");
+            return text("401 Unauthorized", "User name and password required. To reset them: sudo oldonos --login");
         }
         match (request.method.as_str(), request.path.as_str()) {
             ("GET" | "HEAD", "/settings") => ("200 OK", "text/html; charset=utf-8", include_bytes!("settings.html").to_vec()),
@@ -199,8 +199,8 @@ impl SettingsPage {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((json!({}), "new".into())),
             Err(e) => return Err(format!("config.json: {e}")),
         };
-        let raw = serde_json::from_str(&text).map_err(|e| format!("config.json has a mistake, correct it by hand first: {e}"))?;
-        Config::from_json(&raw).map_err(|e| format!("config.json has a mistake, correct it by hand first: {e}"))?;
+        let raw = serde_json::from_str(&text).map_err(|e| format!("config.json is invalid and must be corrected manually: {e}"))?;
+        Config::from_json(&raw).map_err(|e| format!("config.json is invalid and must be corrected manually: {e}"))?;
         Ok((raw, Sha1::digest(&text).iter().map(|b| format!("{b:02x}")).collect()))
     }
 
@@ -230,16 +230,16 @@ impl SettingsPage {
     fn save(&self, request: &Request) -> Reply {
         let own = request.origin.is_empty() || request.origin == format!("http://{}", request.host);
         if !own || !request.content_type.starts_with("application/json") {
-            return text("403 Forbidden", "only from the settings page itself");
+            return text("403 Forbidden", "only allowed from the settings page");
         }
-        let Ok(change) = serde_json::from_slice::<Value>(&request.body) else { return text("400 Bad Request", "not understood") };
+        let Ok(change) = serde_json::from_slice::<Value>(&request.body) else { return text("400 Bad Request", "invalid request") };
         let _one_at_a_time = lock(&self.writing);
         let (raw, version) = match self.read() {
             Ok(read) => read,
             Err(e) => return text("409 Conflict", &e),
         };
         if change.get("version").and_then(Value::as_str) != Some(version.as_str()) {
-            return text("409 Conflict", "The settings were changed somewhere else in the meantime. Load the page again.");
+            return text("409 Conflict", "The settings were changed elsewhere in the meantime. Reload the page.");
         }
         let new = match changed(&raw, &lock(&self.zones), &change) {
             Ok(new) => new,
@@ -248,7 +248,7 @@ impl SettingsPage {
         if new != raw {
             let path = self.data.join("config.json");
             if let Err(e) = atomic_write_json(&path.canonicalize().unwrap_or(path), &new) {
-                return text("500 Internal Server Error", &format!("config.json cannot be written: {e}"));
+                return text("500 Internal Server Error", &format!("cannot write config.json: {e}"));
             }
             log!("settings page: config.json changed");
         }

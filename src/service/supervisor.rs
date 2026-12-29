@@ -268,7 +268,7 @@ impl Service {
                 self.ctx.http_port.store(port, Relaxed);
                 log!("http: now-playing server on http://{ip}:{port}/nowplaying.json");
                 let on = login::path(&self.ctx.data_dir).exists();
-                log!("settings page: {}", if on { format!("http://{ip}:{port}/settings") } else { "off, see oldonos --login".into() });
+                log!("web interface: {}", if on { format!("http://{ip}:{port}/settings") } else { "disabled, see oldonos --login".into() });
             }
             Err(e) => log!("ERROR: http: cannot listen: {e}"),
         }

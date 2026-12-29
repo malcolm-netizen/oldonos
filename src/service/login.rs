@@ -38,10 +38,10 @@ pub fn same(a: &[u8], b: &[u8]) -> bool {
 impl Login {
     pub fn new(user: &str, password: &str) -> Result<Login, String> {
         if user.is_empty() || user.contains(':') || user.chars().any(char::is_control) {
-            return Err("the name must not be empty or contain a colon".into());
+            return Err("the user name must not be empty or contain a colon".into());
         }
         if password.chars().count() < SHORTEST || password.chars().any(char::is_control) {
-            return Err(format!("the password needs at least {SHORTEST} characters"));
+            return Err(format!("the password must have at least {SHORTEST} characters"));
         }
         let mut salt = vec![0; 16];
         fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut salt)).map_err(|e| format!("/dev/urandom: {e}"))?;

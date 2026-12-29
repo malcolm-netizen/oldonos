@@ -125,11 +125,11 @@ impl Display {
 
     /// How the speakers are connected, one line each
     pub fn network(&self, places: &[Place]) -> String {
-        let mut rows = vec![["Speaker", "Address", "Connected", "Signal in / out", "Answers in", "Passes on to"].map(|h| (Colour::Grey, h.to_string()))];
+        let mut rows = vec![["Speaker", "Address", "Connected", "Signal in / out", "Response", "Relays to"].map(|h| (Colour::Grey, h.to_string()))];
         for place in places {
             let (way, signal) = match &place.way {
                 Way::Root => ("root of the network".into(), None),
-                Way::Cable => ("cable".into(), None),
+                Way::Cable => ("wired".into(), None),
                 Way::Radio { via, signal } => (format!("through {}", clean(via)), *signal),
                 Way::Unknown => ("unknown".into(), None),
             };
@@ -301,7 +301,7 @@ excluded: Den
             place("Den", 4, Way::Unknown, &[], vec![ms(5)]),
         ];
         let expected = "\
-Speaker   Address      Connected             Signal in / out   Answers in                            Passes on to
+Speaker   Address      Connected             Signal in / out   Response                              Relays to
 Büro      192.0.2.1    through Hall          28 / 33           2 ms, worst 3 ms
 Hall      192.0.2.20   root of the network                     1200 ms, worst 1200 ms, 1 of 3 lost   Büro, Bath
 Bath      192.0.2.3    through Hall          12 / 33           no answer

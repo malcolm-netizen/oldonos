@@ -971,7 +971,7 @@ fn two_rooms_with_different_music_get_what_suits_each_until_the_radio_is_busy() 
     b.ctx.config.set(Config { format: Some(Format::Pcm), ..Config::default() });
     assert_eq!(formats(&mut b, 1.0), (Format::Pcm, Format::Pcm));
     let told: Vec<String> = b.ctx.events.tail.last(99).0.into_iter().map(|e| e.text).collect();
-    assert_eq!(told.iter().filter(|t| t.starts_with("radio calm")).count(), 1, "{told:?}");
+    assert_eq!(told.iter().filter(|t| t.starts_with("radio recovered")).count(), 1, "{told:?}");
 }
 
 // ---- title and cover ----
