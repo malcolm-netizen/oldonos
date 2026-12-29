@@ -6,8 +6,9 @@
   off until a name and a password are set, by `install.sh` or `oldonos --login`; `oldonos --no-login` switches it off again.
 - New: `oldonos --report`, also on the settings page: versions, speakers with S1 or S2 and their software, settings and the last problems, without
   names, addresses and songs. The form for problems on GitHub asks for it.
-- `install.sh` asks for the system and offers to install missing packages, start services and open the ports of firewalld or ufw. Without a
-  yes nothing of that is changed. If the build fails it says why: download, memory, disk or a source that was changed.
+- `install.sh` is simpler: it shows missing packages, services that are off and closed ports of firewalld or ufw together and asks once before it
+  changes them. It gets the rights of the administrator itself, and `./install.sh update` gets and installs the newest version. If the build
+  fails it says why: download, memory, disk or a source that was changed.
 - The sources of shairport-sync, nqptp and FFmpeg are compared with the commits this version was made with; a download is tried three times.
 - Packages and image are built on GitHub with every change and once a week, to notice changes in the sources of others.
 - The search for another bridge no longer depends on the model a bridge announces.

@@ -41,22 +41,22 @@ Tried with Sonos software 27.3 (build 86.11-82170), December 2026. An update by 
 
 ### Debian 13, Raspberry Pi OS 13, Fedora, Alpine (64 bit)
 
-First Git, as root or with `sudo`: `apt install git` on Debian and Raspberry Pi OS, `dnf install git` on Fedora, `apk add git` on Alpine. Then:
+Git is needed first: `sudo apt install git` on Debian and Raspberry Pi OS, `sudo dnf install git` on Fedora, `apk add git` on Alpine. Then:
 
 ```sh
 git clone https://github.com/malcolm-netizen/oldonos.git
 cd oldonos
-sudo ./install.sh
+./install.sh
 ```
 
-The script asks for your system and whether you want the settings page in the browser, with a name and a password of your own. It asks
-again before it installs missing packages, starts services or opens the ports of a firewall. Then it builds everything from source, some
-minutes, and starts oldonos. Debian 13 is what it is developed with.
+Mostly pressing Enter is enough. The script asks for your system and for a name and password of the settings page in the browser. It shows
+what is missing on the computer, packages, services and ports of a firewall, and asks once before it changes that. Then it builds everything
+from source, some minutes, and starts oldonos. Debian 13 is what it is developed with.
 
 ```sh
 sudo oldonos --status                  # check
-git pull && sudo ./install.sh          # update
-sudo ./install.sh uninstall            # remove, asks whether to delete the settings, too
+./install.sh update                    # get and install the newest version, the settings stay
+./install.sh uninstall                 # remove, asks whether to delete the settings, too
 ```
 
 - Building needs 1 GB of memory and 4 GB of free space. Too much for a Raspberry Pi Zero 2 W: build [on a Mac](#building-on-a-mac-for-a-small-raspberry-pi) instead.

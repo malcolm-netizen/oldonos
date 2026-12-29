@@ -1,9 +1,10 @@
 #!/bin/sh
-# Builds oldonos on this computer and installs it, on Debian 13, Raspberry Pi OS 13, Fedora and Alpine, 64 bit; as root:
-#   ./install.sh              install, or update after "git pull"
+# Builds oldonos on this computer and installs it, on Debian 13, Raspberry Pi OS 13, Fedora and Alpine, 64 bit:
+#   ./install.sh              install
+#   ./install.sh update       get the newest version and install it; the settings stay
 #   ./install.sh uninstall    remove it again
 # Debian gets packages (kept in debs/, those of the version before in debs-previous/), Fedora and Alpine a container.
-# Packages of the system that are missing, services that are off and closed ports of a firewall: it asks before it changes them.
+# Packages of the system that are missing, services that are off and closed ports of a firewall: it shows them all and asks once.
 set -eu
 cd "$(dirname "$0")"
 LOG=/var/log/oldonos-build.log
@@ -35,12 +36,14 @@ This version of oldonos cannot be built any more. Look for a newer one (git pull
 $why
 Everything: $LOG"
 }
-# no without a terminal
+# Enter is no; without a terminal it is always no
 ask() {
-    printf '%s [y/N] ' "$1"
+    printf '%s %s ' "$1" "${2:-[y/N]}"
     if [ -t 0 ]; then read -r answer; else answer=n; say "n (no terminal)"; fi
-    case $answer in y | Y | yes) ;; *) return 1 ;; esac
+    case $answer in y | Y | yes) ;; '') [ -n "${2:-}" ] ;; *) return 1 ;; esac
 }
+# Enter is yes
+ask_yes() { ask "$1" "[Y/n]"; }
 default_interface() { ip -4 route show default | sed -n '1s/.* dev \([^ ]*\).*/\1/p'; }
 # answers a question with a number; Enter, or no terminal: the one given
 choose() {
@@ -71,8 +74,10 @@ find_system() {
     esac
 }
 
+# only at the first installation
 choose_system() {
     find_system
+    ! installed || return 0
     case $system in debian) number=1 ;; fedora) number=2 ;; alpine) number=3 ;; esac
     say "Which system does this computer have? Found: $PRETTY_NAME"
     say "  1  Debian 13 or Raspberry Pi OS 13"
@@ -108,7 +113,7 @@ ask_login() {
     login=
     ! installed || return 0
     say "oldonos has a page for the browser: which speakers appear in AirPlay, their names, the loudest volume. It needs a name and a password."
-    ask "  Switch this page on?" || { say "  It stays off. Later: oldonos --login"; say; return 0; }
+    ask_yes "  Switch this page on?" || { say "  It stays off. Later: oldonos --login"; say; return 0; }
     while :; do
         printf '  Name [admin]: '
         read -r login
@@ -169,36 +174,66 @@ start_stopped() {
     done >>$LOG 2>&1
 }
 
-check_packages() {
-    step "Packages"
-    find_missing
-    if [ -n "$missing" ]; then
-        say "missing:$missing"
-        ask "  Install them now?" || stop "Install them yourself, then start this again:
-  $get$missing"
-        step "Installing packages"
-        if ! install_missing; then
-            if alpine && this_run | grep -q 'podman (no such package)'; then
-                stop "failed
-podman is in the repository \"community\" of Alpine. Switch it on in /etc/apk/repositories (remove the # before it), then start this again."
-            fi
-            failed
-        fi
-        find_missing
-        [ -z "$missing" ] || stop "still missing:$missing"
+# the ports of deploy/firewall.md
+PORTS="5353/udp 319-320/udp 6100-6499/udp 7010/udp 32768-60999/udp 7099/tcp 7100-7119/tcp 32768-60999/tcp"
+firewalld() { command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; }
+ufw_active() { command -v ufw >/dev/null 2>&1 && LC_ALL=C ufw status 2>/dev/null | grep -q '^Status: active'; }
+
+find_closed() {
+    firewall= closed=
+    if firewalld; then
+        firewall=firewalld
+        zone=$(firewall-cmd --get-zone-of-interface="$(default_interface)" 2>/dev/null) || zone=$(firewall-cmd --get-default-zone)
+        for port in $PORTS; do firewall-cmd -q --permanent --zone="$zone" --query-port="$port" || closed="$closed $port"; done
+    elif ufw_active; then
+        firewall=ufw
+        for port in $PORTS; do
+            LC_ALL=C ufw --dry-run allow "$(echo "$port" | tr - :)" 2>/dev/null | grep -q '^Skipping adding existing rule$' || closed="$closed $port"
+        done
     fi
-    say "ok"
+}
+
+open_closed() {
+    for port in $closed; do
+        if [ $firewall = ufw ]; then
+            ufw allow "$(echo "$port" | tr - :)" && echo "ufw - $port" >>$OPENED
+        else
+            firewall-cmd -q --permanent --zone="$zone" --add-port="$port" && echo "firewalld $zone $port" >>$OPENED &&
+                firewall-cmd -q --zone="$zone" --add-port="$port"
+        fi || return 1
+    done >>$LOG 2>&1
+}
+
+by_hand() {
+    [ -z "$missing" ] || echo "  $get$missing"
+    for service in $off; do
+        if alpine; then echo "  rc-update add $service && rc-service $service start"; else echo "  systemctl enable --now $service"; fi
+    done
+    [ -z "$closed" ] || echo "  open the ports: deploy/firewall.md"
+}
+
+# before the search for speakers and other bridges: a closed firewall keeps their answers out
+prepare() {
+    step "What oldonos needs"
+    find_missing
     find_stopped
-    if [ -n "$off" ]; then
-        step "Services"
-        say "not running:$off"
-        ask "  Start them now, and with the computer?" || stop "Start them yourself, then start this again:
-$(for service in $off; do if alpine; then echo "  rc-update add $service && rc-service $service start"; else echo "  systemctl enable --now $service"; fi; done)"
-        step "Starting services"
-        start_stopped || failed
-        find_stopped
-        [ -z "$off" ] || stop "still not running:$off"
-        say "ok"
+    find_closed
+    if [ -z "$missing$off$closed" ]; then
+        say "all there"
+    else
+        say "not all there yet:"
+        [ -z "$missing" ] || say "  install  $missing"
+        [ -z "$off" ] || say "  start    $off (now, and with the computer)"
+        [ -z "$closed" ] || say "  open      the ports in $firewall, else iPhones see the rooms but cannot connect:
+           $closed"
+        if ask_yes "Do this now?"; then
+            carry_out
+        elif [ -n "$missing$off" ]; then
+            stop "Nothing was changed. By hand, as root, then start this again:
+$(by_hand)"
+        else
+            say "  The ports stay closed. Later: deploy/firewall.md"
+        fi
     fi
     if debian && ! ldconfig -p | grep -q 'libfdk-aac\.so\.2 '; then
         say "  Note: no AAC encoder (libfdk-aac2t64, in Debian's non-free). It works without: README.md, \"Installation\"."
@@ -206,6 +241,25 @@ $(for service in $off; do if alpine; then echo "  rc-update add $service && rc-s
     interface=$(default_interface)
     [ ! -d "/sys/class/net/${interface:-none}/wireless" ] ||
         say "  Warning: this computer is on Wi-Fi. That can congest the radio of the speakers; better use a cable."
+}
+
+carry_out() {
+    step "Preparing"
+    if [ -n "$missing" ] && ! install_missing; then
+        if alpine && this_run | grep -q 'podman (no such package)'; then
+            stop "failed
+podman is in the repository \"community\" of Alpine. Switch it on in /etc/apk/repositories (remove the # before it), then start this again."
+        fi
+        failed
+    fi
+    find_missing
+    [ -z "$missing" ] || stop "still missing:$missing"
+    find_stopped # some start with their installation
+    start_stopped || failed
+    find_stopped
+    [ -z "$off" ] || stop "still not running:$off"
+    open_closed || failed
+    say "ok"
 }
 
 # two of them disturb each other and the speakers
@@ -221,47 +275,6 @@ check_other_bridge() {
     fi
     [ -z "$others" ] || stop "found on $(echo $others). Never run two in one network: stop that one first."
     say "none found"
-}
-
-# the ports of deploy/firewall.md
-PORTS="5353/udp 319-320/udp 6100-6499/udp 7010/udp 32768-60999/udp 7099/tcp 7100-7119/tcp 32768-60999/tcp"
-firewalld() { command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; }
-ufw_active() { command -v ufw >/dev/null 2>&1 && LC_ALL=C ufw status 2>/dev/null | grep -q '^Status: active'; }
-
-# before the search for speakers and other bridges: a closed firewall keeps their answers out
-check_firewall() {
-    step "Firewall"
-    firewall= closed=
-    if firewalld; then
-        firewall=firewalld
-        zone=$(firewall-cmd --get-zone-of-interface="$(default_interface)" 2>/dev/null) || zone=$(firewall-cmd --get-default-zone)
-        for port in $PORTS; do firewall-cmd -q --permanent --zone="$zone" --query-port="$port" || closed="$closed $port"; done
-    elif ufw_active; then
-        firewall=ufw
-        for port in $PORTS; do
-            LC_ALL=C ufw --dry-run allow "$(echo "$port" | tr - :)" 2>/dev/null | grep -q '^Skipping adding existing rule$' || closed="$closed $port"
-        done
-    else
-        say "none of firewalld or ufw is active"
-        return 0
-    fi
-    if [ -z "$closed" ]; then say "$firewall, all ports open"; return 0; fi
-    say "$firewall, without these ports iPhones see the rooms but cannot connect:"
-    say " $closed"
-    if ! ask "  Open them now?"; then
-        say "  They stay closed. Later: deploy/firewall.md"
-        return 0
-    fi
-    step "Opening ports"
-    for port in $closed; do
-        if [ $firewall = ufw ]; then
-            ufw allow "$(echo "$port" | tr - :)" && echo "ufw - $port" >>$OPENED
-        else
-            firewall-cmd -q --permanent --zone="$zone" --add-port="$port" && echo "firewalld $zone $port" >>$OPENED &&
-                firewall-cmd -q --zone="$zone" --add-port="$port"
-        fi >>$LOG 2>&1 || failed
-    done
-    say "ok"
 }
 
 close_firewall() {
@@ -363,8 +376,7 @@ install_all() {
     choose_system
     ask_login
     check_computer
-    check_packages
-    check_firewall
+    prepare
     check_other_bridge
     build
     check_speakers
@@ -421,9 +433,28 @@ uninstall() {
 podman used for building, about 2 GB (podman image prune -a removes all images that are not in use, also those of others)."
 }
 
-[ "$(id -u)" = 0 ] || stop "Start it as root: $(if command -v sudo >/dev/null 2>&1; then echo "sudo $0 $*"; else echo "su, then $0 $*"; fi)"
+# as the one the folder belongs to: root would leave files there that this user cannot change
+get_newest() {
+    say "Getting the newest version"
+    if [ "$(id -u)" = 0 ] && [ -n "${SUDO_USER:-}" ]; then set -- sudo -u "$SUDO_USER"; else set --; fi
+    "$@" git pull --ff-only || stop "
+That did not work, nothing was changed. Install what is in this folder: ./install.sh"
+}
+
 case ${1:-install} in
-    install | update) install_all ;;
+    install | uninstall) ;;
+    update)
+        get_newest
+        exec ./install.sh # which may be a new one
+        ;;
+    *) stop "usage: $0 [update | uninstall]" ;;
+esac
+if [ "$(id -u)" != 0 ]; then
+    command -v sudo >/dev/null 2>&1 || stop "Start it as root: su, then $PWD/install.sh $*"
+    say "This needs the rights of the administrator."
+    exec sudo ./install.sh "$@"
+fi
+case ${1:-install} in
+    install) install_all ;;
     uninstall) uninstall ;;
-    *) stop "usage: $0 [install | uninstall]" ;;
 esac
