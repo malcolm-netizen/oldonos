@@ -260,6 +260,9 @@ save_login() {
     password=
 }
 
+# e.g. openSUSE as a transactional server, Fedora Atomic: packages only with their own command and a restart
+read_only() { [ ! -w /usr ]; }
+
 find_missing() {
     missing=
     need() { command -v "$1" >/dev/null 2>&1 || missing="$missing $2"; }
@@ -272,6 +275,10 @@ find_missing() {
         apk) need avahi-daemon avahi; need avahi-browse avahi-tools; need dbus-daemon dbus; get="apk add" ;;
         *) need avahi-daemon avahi-daemon; need avahi-browse avahi-browse; need ip ip; get="install with your package manager:" ;;
     esac
+    read_only || return 0
+    if command -v rpm-ostree >/dev/null 2>&1; then get="rpm-ostree install"; else get="transactional-update pkg install"; fi
+    # the container has its own; here it only finds other bridges, and check_other_bridge asks without it
+    local_way || missing=$(echo "$missing" | sed 's/ avahi-\(utils\|tools\)//')
 }
 
 install_missing() {
@@ -349,6 +356,9 @@ prepare() {
 $dim$(echo $closed | fold -s -w 62 | sed 's/^/            /')$normal"
         if [ -n "$missing" ] && [ -z "$manager" ]; then
             stop "No supported package manager found on $PRETTY_NAME. Run this as root, then start the installer again:
+$(by_hand)"
+        elif [ -n "$missing" ] && read_only; then
+            stop "The system is read-only. Run this as root, restart the computer, then start the installer again:
 $(by_hand)"
         elif ask_yes "Apply these changes?"; then
             carry_out
