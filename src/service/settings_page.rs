@@ -83,6 +83,21 @@ fn set_listed(raw: &mut Map<String, Value>, key: &str, zone: &str, on: bool) {
     }
 }
 
+/// The loudest volume of one room in `timing.rooms`, whatever else is set there; null: the same as all rooms.
+fn set_volume(raw: &mut Map<String, Value>, zone: &str, volume: &Value) {
+    let timing = raw.entry("timing").or_insert_with(|| json!({})).as_object_mut();
+    let Some(rooms) = timing.and_then(|t| t.entry("rooms").or_insert_with(|| json!({})).as_object_mut()) else { return };
+    let key = rooms.keys().rfind(|k| slugify(k) == slugify(zone)).cloned().unwrap_or(zone.into());
+    if let Some(room) = rooms.entry(key.clone()).or_insert_with(|| json!({})).as_object_mut() {
+        room.remove("volume_max");
+        if !volume.is_null() {
+            room.insert("volume_max".into(), volume.clone());
+        } else if room.is_empty() {
+            rooms.remove(&key);
+        }
+    }
+}
+
 /// config.json with the changes of the page. `raw` is valid.
 fn changed(raw: &Value, zones: &[Zone], change: &Value) -> Result<Value, String> {
     let before = Config::from_json(raw)?;
@@ -106,6 +121,11 @@ fn changed(raw: &Value, zones: &[Zone], change: &Value) -> Result<Value, String>
         if let Some(helps) = on("helps")? {
             if listed(&before.helper_exclude, slug) == helps {
                 set_listed(&mut raw, "helper_exclude", &zone.name, !helps);
+            }
+        }
+        if let Some(volume) = wanted.get("volume_max") {
+            if json!(before.room_timing.get(slug).and_then(|t| t.volume_max)) != *volume {
+                set_volume(&mut raw, &zone.name, volume);
             }
         }
         if let Some(name) = wanted.get("airplay_name") {
@@ -197,6 +217,7 @@ impl SettingsPage {
             let speaker = json!({
                 "zone": zone.name, "model": zone.model, "native": zone.native && !config.bridge_native, "shown": !left_out,
                 "helps": !listed(&config.helper_exclude, &slug), "airplay_name": config.names.get(&slug).cloned().unwrap_or_default(),
+                "volume_max": config.room_timing.get(&slug).and_then(|t| t.volume_max),
                 "usual_name": format!("{} {}", zone.name, config.name_suffix).trim(),
             });
             speakers.insert(slug, speaker);
@@ -266,6 +287,24 @@ mod tests {
             json!({"speakers": {"buero": {"airplay_name": "x".repeat(51)}}}),
         ] {
             assert!(all(bad.clone()).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_volume_of_one_room() {
+        let raw = json!({"volume_max": 80, "timing": {"rooms": {"buero": {"lead_ms": 300, "volume_max": 50}}}});
+        let set = |raw: &Value, room: &str, volume: Value| changed(raw, &zones(), &json!({"speakers": {room: {"volume_max": volume}}}));
+        let heard = |raw: &Value, room: &str| Config::from_json(raw).unwrap().room(room).volume_max;
+        assert_eq!(set(&raw, "buero", json!(50)).unwrap(), raw);
+        assert_eq!(set(&raw, "tv-room", json!(null)).unwrap(), raw, "nothing is added");
+        let common = set(&raw, "buero", json!(null)).unwrap();
+        assert_eq!(common["timing"]["rooms"], json!({"buero": {"lead_ms": 300}}));
+        let two = set(&common, "tv-room", json!(30)).unwrap();
+        assert_eq!((heard(&two, "buero"), heard(&two, "tv-room")), (80, 30));
+        assert_eq!(two["timing"]["rooms"], json!({"buero": {"lead_ms": 300}, "TV Room": {"volume_max": 30}}));
+        assert_eq!(set(&two, "tv-room", json!(null)).unwrap(), common);
+        for bad in [json!(0), json!(101), json!("loud"), json!(true)] {
+            assert!(set(&raw, "buero", bad.clone()).is_err(), "{bad}");
         }
     }
 

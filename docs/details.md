@@ -63,7 +63,7 @@ What is known about the speakers and how sure it is: [docs/protocol.md](protocol
 marked ® after a restart. An invalid file is reported and ignored; at the start it keeps the service
 from coming up.
 
-The settings page (`/settings` on `http_port`) changes `exclude`, `include`, `helper_exclude`, `names`, `volume_max` and `follow_speaker`; it keeps everything
+The settings page (`/settings` on `http_port`) changes `exclude`, `include`, `helper_exclude`, `names`, `volume_max` (also of single rooms) and `follow_speaker`; it keeps everything
 else in the file. Name and password: `web-login.json` in the data directory, the password only as PBKDF2.
 
 | key | default | meaning |

@@ -31,7 +31,9 @@ function show(settings) {
       box.append(element("p", { textContent: "Has AirPlay itself, so it needs no room here." }));
     } else {
       const name = element("input", { type: "text", value: s.airplay_name, placeholder: s.usual_name, maxLength: 50 });
+      const loudest = element("input", { type: "number", min: 1, max: 100, value: s.volume_max ?? "", placeholder: "as all rooms" });
       box.append(field("In the AirPlay list", "shown", check(s.shown)), field("Name in AirPlay", "airplay_name", name));
+      box.append(field("Loudest volume in %", "volume_max", loudest));
     }
     box.append(field("May help other rooms to start", "helps", check(s.helps)));
     $("speakers").append(box);
@@ -50,7 +52,9 @@ function collect() {
   for (const box of document.querySelectorAll("#speakers > div[data-slug]")) {
     speakers[box.dataset.slug] = {};
     for (const input of box.querySelectorAll("input")) {
-      speakers[box.dataset.slug][input.dataset.key] = input.type === "checkbox" ? input.checked : input.value.trim();
+      const text = input.value.trim();
+      const value = { checkbox: input.checked, number: text === "" ? null : Number(text) }[input.type];
+      speakers[box.dataset.slug][input.dataset.key] = value === undefined ? text : value;
     }
   }
   return { version, volume_max: Number($("volume").value), follow_speaker: $("follow").checked, speakers };

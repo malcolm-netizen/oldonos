@@ -2,8 +2,9 @@
 
 ## 0.6.1 (beta, not published)
 
-- New: a settings page in the browser, `http://ADDRESS:7099/settings`: speakers in AirPlay, their names, who may help, the loudest volume. It is
-  off until a name and a password are set, by `install.sh` or `oldonos --login`; `oldonos --no-login` switches it off again.
+- New: a settings page in the browser, `http://ADDRESS:7099/settings`: speakers in AirPlay, their names, who may help, the loudest volume of
+  all or of single rooms. It is off until a name and a password are set, by `install.sh` or `oldonos --login`; `oldonos --no-login` switches it off
+  again.
 - New: `oldonos --report`, also on the settings page: versions, speakers with S1 or S2 and their software, settings and the last problems, without
   names, addresses and songs. The form for problems on GitHub asks for it.
 - `install.sh` installs on every Linux with systemd and on Alpine, as a container; on Debian 13 it asks: local, as packages, or container.
