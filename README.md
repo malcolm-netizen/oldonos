@@ -22,42 +22,47 @@ AirPlay 2 for Sonos speakers without it, in step with HomePods.
 
 ## Installation
 
-### Debian 13, Raspberry Pi OS 13 (64 bit) – recommended
+### Debian 13, Raspberry Pi OS 13, Fedora, Alpine (64 bit)
 
-Building needs 1 GB of memory and 4 GB of free space. Too much for a Raspberry Pi Zero 2 W: build [on a Mac](#building-on-a-mac-for-a-small-raspberry-pi) instead.
+First Git, as root or with `sudo`: `apt install git` on Debian and Raspberry Pi OS, `dnf install git` on Fedora, `apk add git` on Alpine. Then:
 
 ```sh
-# install
-sudo apt install git podman
 git clone https://github.com/malcolm-netizen/oldonos.git
 cd oldonos
-mkdir debs
-sudo podman build --network=host --target oldonos -o debs .    # some minutes
-sudo apt install ./debs/*.deb
+sudo ./install.sh
+```
 
-# check
-sudo oldonos --status
+The script asks for your system and, before it changes anything there, whether it may install missing packages, start services and open the
+ports of a firewall. Then it builds everything from source, some minutes, and starts oldonos. Debian 13 is what it is developed with.
 
-# free about 2 GB: removes all images of Podman that no container uses
-sudo podman image prune -a
+```sh
+sudo oldonos --status                  # check
+git pull && sudo ./install.sh          # update
+sudo ./install.sh uninstall            # remove, asks whether to delete the settings, too
+```
 
-# update
-git pull
+- Building needs 1 GB of memory and 4 GB of free space. Too much for a Raspberry Pi Zero 2 W: build [on a Mac](#building-on-a-mac-for-a-small-raspberry-pi) instead.
+- `sudo podman image prune -a` frees about 2 GB afterwards: it removes all images of Podman that no container uses.
+
+<details>
+<summary>The same by hand, on Debian 13 and Raspberry Pi OS 13</summary>
+
+```sh
+# install or update
+sudo apt install podman
 sudo rm -rf debs && mkdir debs
 sudo podman build --network=host --target oldonos -o debs .
 sudo apt install ./debs/*.deb
 
-# remove, the settings stay
+# remove, the settings stay; "purge" instead of "remove" deletes them, too
 sudo apt remove oldonos oldonos-airplay
-
-# remove with the settings
-sudo apt purge oldonos oldonos-airplay
 ```
 
-- Only if a firewall is active (Debian and Raspberry Pi OS have none by default): open the ports in [deploy/firewall.md](deploy/firewall.md)
-- `sudo ./install.sh` builds and installs in one go, `sudo ./install.sh uninstall` removes
+Only if a firewall is active (Debian and Raspberry Pi OS have none by default): open the ports in [deploy/firewall.md](deploy/firewall.md).
 
-Optional, lets oldonos change to AAC when the radio of the speakers is busy:
+</details>
+
+Optional on Debian, lets oldonos change to AAC when the radio of the speakers is busy:
 
 ```sh
 echo "deb http://deb.debian.org/debian trixie non-free" | sudo tee /etc/apt/sources.list.d/non-free.list    # not on Raspberry Pi OS
@@ -125,7 +130,7 @@ sudo rm /usr/local/bin/oldonos
 ```
 
 - Only if a firewall is active: open the ports in [deploy/firewall.md](deploy/firewall.md)
-- With Podman and systemd: [deploy/oldonos.container](deploy/oldonos.container), its first lines say how to install and update; on Fedora and Alpine also `./install.sh`
+- With Podman and systemd: [deploy/oldonos.container](deploy/oldonos.container), its first lines say how to install and update
 
 ## Usage
 

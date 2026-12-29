@@ -29,8 +29,8 @@ No series of small versions: collect the changes, check them completely, then pu
 The main system is Debian 13 (and Raspberry Pi OS 13): install, update and uninstall are tried there before every version. Fedora and Alpine
 are supported without that promise.
 
-1. Raise the version in `Cargo.toml` and `Cargo.lock`; for a change of the receiver or its patches only `pkgrel` in
-   `packaging/alpine/oldonos-airplay/APKBUILD`. Never publish something else under a number that was used. Write the `CHANGELOG.md` entry, test.
+1. Raise the version in `Cargo.toml` and `Cargo.lock`; for a change of the receiver or its patches only `REV` in the
+   `Dockerfile`. Never publish something else under a number that was used. Write the `CHANGELOG.md` entry, test.
 2. Commit with the docs and push.
 3. After the user's OK: install it.
 4. Restart the service while nothing is playing, then read the log.

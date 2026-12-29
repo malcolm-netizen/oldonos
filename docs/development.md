@@ -28,5 +28,8 @@ One task per file; the first lines of each file say which.
 | Packages | `podman build --network=host --target oldonos -o OUT_DIR .` for Debian, or `./install.sh`; one alone: `--target oldonos-bridge` (without compiling the receiver) or `--target oldonos-airplay` |
 | Image | the last stage |
 | One program of the receiver alone (Alpine) | `--target alpine-ffmpeg`, `alpine-nqptp` or `alpine-shairport-sync`; what did not change is not built again |
-| Newer receiver | add `--build-arg SPS_TAG=X.Y --build-arg NQPTP_TAG=X.Y.Z`; the build stops if a patch no longer fits. `REV` counts up when only a patch changes |
+| Sources of others | `packaging/get-source.sh` fetches shairport-sync, nqptp and FFmpeg once for Debian and Alpine. The build stops if a tag no longer stands for the commit in the `Dockerfile` |
+| Patches | `packaging/patches/`; `nqptp.series` and `shairport-sync.series` say which and in which order. A new patch needs a line there and a higher `REV` in the `Dockerfile` |
+| Newer receiver | to try it, add `--build-arg SPS_TAG=X.Y --build-arg SPS_COMMIT= --build-arg NQPTP_TAG=X.Y.Z --build-arg NQPTP_COMMIT=` (empty: not compared); the build stops if a patch no longer fits. To keep it, change tag and commit in the `Dockerfile` |
+| On GitHub | `test.yml` tests every change, `packages.yml` builds packages and image, also every Monday, and keeps nothing |
 

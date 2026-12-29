@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `install.sh` asks for the system and offers to install missing packages, start services and open the ports of firewalld or ufw. Without a
+  yes nothing of that is changed. If the build fails it says why: download, memory, disk or a source that was changed.
+- The sources of shairport-sync, nqptp and FFmpeg are compared with the commits this version was made with; a download is tried three times.
+- Packages and image are built on GitHub with every change and once a week, to notice changes in the sources of others.
+- The search for another bridge no longer depends on the model a bridge announces.
+
 ## 0.6.0
 
 First public version. Earlier numbers were private versions.

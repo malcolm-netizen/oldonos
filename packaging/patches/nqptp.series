@@ -1,0 +1,5 @@
+# the patches for nqptp, in this order
+nqptp-late-timeline.patch
+nqptp-no-outbidding.patch
+nqptp-silent-sender.patch
+nqptp-change-offset.patch

@@ -3,18 +3,38 @@
 #   ./install.sh              install, or update after "git pull"
 #   ./install.sh uninstall    remove it again
 # Debian gets packages (kept in debs/, those of the version before in debs-previous/), Fedora and Alpine a container.
-# It takes care of the bridge alone. The packages of the system (README.md) are only looked for, and the firewall (deploy/firewall.md) is yours.
+# Packages of the system that are missing, services that are off and closed ports of a firewall: it asks before it changes them.
 set -eu
 cd "$(dirname "$0")"
 LOG=/var/log/oldonos-build.log
 IMAGE=localhost/oldonos
 DATA=/srv/oldonos # of the container
 QUADLET=/etc/containers/systemd/oldonos.container RC=/etc/init.d/oldonos COMMAND=/usr/local/bin/oldonos
+OPENED=/etc/oldonos-firewall # the ports this script has opened, for "uninstall"
 
 say() { printf '%s\n' "$*"; }
 step() { printf '%-36s ' "$1"; }
 stop() { say "$*" >&2; exit 1; }
-failed() { tail -n 15 $LOG >&2; stop "failed, see $LOG"; }
+# only what this run has written
+this_run() { tail -n +"$((log_before + 1))" $LOG; }
+failed() {
+    say "failed"
+    this_run | tail -n 15 >&2
+    why="see $LOG"
+    if this_run | grep -q '^SOURCE: .*changed by its authors\|^SOURCE: .*does not fit'; then
+        why="$(this_run | sed -n 's/^SOURCE: //p' | tail -n 1).
+This version of oldonos cannot be built any more. Look for a newer one (git pull), or report it."
+    elif this_run | grep -qi 'no space left on device'; then
+        why="The disk is full. Building needs 4 GB."
+    elif this_run | grep -qi 'signal: 9\|cannot allocate memory\|out of memory\|^Killed\|fatal error: Killed'; then
+        why="Not enough memory. Building needs 1 GB: stop other programs, add swap or build on another computer (README.md)."
+    elif this_run | grep -qi 'cannot be fetched\|could not resolve\|temporary failure\|name resolution\|no such host\|timed\? \?out\|connection re\|unable to connect\|failed to fetch\|network is unreachable\|temporary error'; then
+        why="A download failed. Is this computer online? Otherwise try again later; nothing is broken."
+    fi
+    stop "
+$why
+Everything: $LOG"
+}
 # no without a terminal
 ask() {
     printf '%s [y/N] ' "$1"
@@ -22,6 +42,12 @@ ask() {
     case $answer in y | Y | yes) ;; *) return 1 ;; esac
 }
 default_interface() { ip -4 route show default | sed -n '1s/.* dev \([^ ]*\).*/\1/p'; }
+# answers a question with a number; Enter, or no terminal: the one given
+choose() {
+    printf '  Your choice [%s] ' "$1"
+    if [ -t 0 ]; then read -r answer; else answer=; say "$1 (no terminal)"; fi
+    answer=${answer:-$1}
+}
 debian() { [ "$system" = debian ]; }
 alpine() { [ "$system" = alpine ]; }
 
@@ -35,6 +61,21 @@ find_system() {
     esac
 }
 
+choose_system() {
+    find_system
+    case $system in debian) number=1 ;; fedora) number=2 ;; alpine) number=3 ;; esac
+    say "Which system does this computer have? Found: $PRETTY_NAME"
+    say "  1  Debian 13 or Raspberry Pi OS 13"
+    say "  2  Fedora"
+    say "  3  Alpine"
+    choose $number
+    case $answer in
+        "$number") say ;;
+        1 | 2 | 3) stop "This computer has $PRETTY_NAME, that is number $number. Nothing was changed." ;;
+        *) stop "$answer: only 1, 2 or 3. Nothing was changed." ;;
+    esac
+}
+
 running() { if alpine; then rc-service -q "$1" status >/dev/null 2>&1; else systemctl -q is-active "$1.service"; fi; }
 installed() {
     if debian; then dpkg-query -W -f '${db:Status-Abbrev}' oldonos 2>/dev/null | grep -q '^ii'
@@ -44,7 +85,6 @@ installed() {
 
 check_computer() {
     step "This computer"
-    find_system
     case $(uname -m) in x86_64 | aarch64) ;; *) stop "$(uname -m): only 64 bit (amd64, arm64)" ;; esac
     alpine || [ -d /run/systemd/system ] || stop "needs systemd"
     say "$PRETTY_NAME, $(uname -m)"
@@ -53,24 +93,67 @@ check_computer() {
     [ "$(df -Pm /var | awk 'NR == 2 { print $4 }')" -ge 4000 ] || say "  Warning: less than 4 GB free, building may fail."
 }
 
-# only looks for them and says what to do
-check_packages() {
-    step "Packages"
+find_missing() {
     missing=
     need() { command -v "$1" >/dev/null 2>&1 || missing="$missing $2"; }
     need podman podman
     case $system in
-        debian) need avahi-daemon avahi-daemon; need avahi-browse avahi-utils; need ip iproute2; get="apt install" ;;
+        debian) need avahi-daemon avahi-daemon; need avahi-browse avahi-utils; need ip iproute2; get="apt-get install" ;;
         fedora) need avahi-daemon avahi; need avahi-browse avahi-tools; need ip iproute; get="dnf install" ;;
         alpine) need avahi-daemon avahi; need avahi-browse avahi-tools; need dbus-daemon dbus; get="apk add" ;;
     esac
-    [ -z "$missing" ] || stop "missing. Install them first, then start this again:
-  $get$missing"
+}
+
+install_missing() {
+    case $system in
+        debian) apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y $missing ;;
+        fedora) dnf install -y $missing ;;
+        alpine) apk update && apk add $missing ;;
+    esac >>$LOG 2>&1
+}
+
+find_stopped() {
     off=
     for service in $(if alpine; then echo dbus avahi-daemon cgroups; else echo avahi-daemon; fi); do running $service || off="$off $service"; done
-    [ -z "$off" ] || stop "not running:$off. Start them first, then start this again:
-$(for service in $off; do if alpine; then echo "  rc-update add $service && rc-service $service start"; else echo "  systemctl enable --now $service"; fi; done)"
+}
+
+start_stopped() {
+    for service in $off; do
+        if alpine; then rc-update add $service && rc-service $service start; else systemctl enable --now $service; fi || return 1
+    done >>$LOG 2>&1
+}
+
+check_packages() {
+    step "Packages"
+    find_missing
+    if [ -n "$missing" ]; then
+        say "missing:$missing"
+        ask "  Install them now?" || stop "Install them yourself, then start this again:
+  $get$missing"
+        step "Installing packages"
+        if ! install_missing; then
+            if alpine && this_run | grep -q 'podman (no such package)'; then
+                stop "failed
+podman is in the repository \"community\" of Alpine. Switch it on in /etc/apk/repositories (remove the # before it), then start this again."
+            fi
+            failed
+        fi
+        find_missing
+        [ -z "$missing" ] || stop "still missing:$missing"
+    fi
     say "ok"
+    find_stopped
+    if [ -n "$off" ]; then
+        step "Services"
+        say "not running:$off"
+        ask "  Start them now, and with the computer?" || stop "Start them yourself, then start this again:
+$(for service in $off; do if alpine; then echo "  rc-update add $service && rc-service $service start"; else echo "  systemctl enable --now $service"; fi; done)"
+        step "Starting services"
+        start_stopped || failed
+        find_stopped
+        [ -z "$off" ] || stop "still not running:$off"
+        say "ok"
+    fi
     if debian && ! ldconfig -p | grep -q 'libfdk-aac\.so\.2 '; then
         say "  Note: no AAC encoder (libfdk-aac2t64, in Debian's non-free). It works without: README.md, \"Installation\"."
     fi
@@ -92,6 +175,61 @@ check_other_bridge() {
     fi
     [ -z "$others" ] || stop "found on $(echo $others). Never run two in one network: stop that one first."
     say "none found"
+}
+
+# the ports of deploy/firewall.md
+PORTS="5353/udp 319-320/udp 6100-6499/udp 7010/udp 32768-60999/udp 7099/tcp 7100-7119/tcp 32768-60999/tcp"
+firewalld() { command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; }
+ufw_active() { command -v ufw >/dev/null 2>&1 && LC_ALL=C ufw status 2>/dev/null | grep -q '^Status: active'; }
+
+# before the search for speakers and other bridges: a closed firewall keeps their answers out
+check_firewall() {
+    step "Firewall"
+    firewall= closed=
+    if firewalld; then
+        firewall=firewalld
+        zone=$(firewall-cmd --get-zone-of-interface="$(default_interface)" 2>/dev/null) || zone=$(firewall-cmd --get-default-zone)
+        for port in $PORTS; do firewall-cmd -q --permanent --zone="$zone" --query-port="$port" || closed="$closed $port"; done
+    elif ufw_active; then
+        firewall=ufw
+        for port in $PORTS; do
+            LC_ALL=C ufw --dry-run allow "$(echo "$port" | tr - :)" 2>/dev/null | grep -q '^Skipping adding existing rule$' || closed="$closed $port"
+        done
+    else
+        say "none of firewalld or ufw is active"
+        return 0
+    fi
+    if [ -z "$closed" ]; then say "$firewall, all ports open"; return 0; fi
+    say "$firewall, without these ports iPhones see the rooms but cannot connect:"
+    say " $closed"
+    if ! ask "  Open them now?"; then
+        say "  They stay closed. Later: deploy/firewall.md"
+        return 0
+    fi
+    step "Opening ports"
+    for port in $closed; do
+        if [ $firewall = ufw ]; then
+            ufw allow "$(echo "$port" | tr - :)" && echo "ufw - $port" >>$OPENED
+        else
+            firewall-cmd -q --permanent --zone="$zone" --add-port="$port" && echo "firewalld $zone $port" >>$OPENED &&
+                firewall-cmd -q --zone="$zone" --add-port="$port"
+        fi >>$LOG 2>&1 || failed
+    done
+    say "ok"
+}
+
+close_firewall() {
+    [ -e $OPENED ] || return 0
+    ask "Close the ports of the firewall again that this script has opened?" || return 0
+    while read -r firewall zone port; do
+        if [ "$firewall" = ufw ]; then
+            ufw delete allow "$(echo "$port" | tr - :)"
+        else
+            firewall-cmd --permanent --zone="$zone" --remove-port="$port"
+            firewall-cmd --zone="$zone" --remove-port="$port"
+        fi >/dev/null 2>&1 || say "  $port could not be closed"
+    done <$OPENED
+    rm $OPENED
 }
 
 build() {
@@ -174,8 +312,11 @@ stays_up() {
 }
 
 install_all() {
+    log_before=$(wc -l 2>/dev/null <$LOG || echo 0)
+    choose_system
     check_computer
     check_packages
+    check_firewall
     check_other_bridge
     build
     check_speakers
@@ -190,7 +331,6 @@ install_all() {
         say "Ready, but no Sonos without AirPlay was found. oldonos goes on looking for them; they have to be in the same network."
     fi
     say "What it does, as root: oldonos --status"
-    say "With a firewall, open the ports in deploy/firewall.md: without them iPhones see the rooms but cannot connect."
     if debian; then
         [ ! -d debs-previous ] || say "Back to the version before: apt install --allow-downgrades ./debs-previous/*.deb"
     elif podman image exists $IMAGE:previous; then
@@ -200,7 +340,7 @@ install_all() {
 
 uninstall() {
     find_system
-    installed || stop "oldonos is not installed."
+    installed || { close_firewall; stop "oldonos is not installed."; }
     ask "Remove oldonos? Music in its rooms stops." || stop "Nothing was changed."
     if debian; then
         how=remove
@@ -221,11 +361,12 @@ uninstall() {
         if ask "Delete its settings, too ($DATA)?"; then rm -rf $DATA; fi
         kept=
     fi
-    say "Removed. Still there: the packages of the system you installed for it$kept, and images
+    close_firewall
+    say "Removed. Still there: the packages of the system it needed (podman, avahi)$kept, and images
 podman used for building, about 2 GB (podman image prune -a removes all images that are not in use, also those of others)."
 }
 
-[ "$(id -u)" = 0 ] || stop "Start it as root: sudo $0 $*"
+[ "$(id -u)" = 0 ] || stop "Start it as root: $(if command -v sudo >/dev/null 2>&1; then echo "sudo $0 $*"; else echo "su, then $0 $*"; fi)"
 case ${1:-install} in
     install | update) install_all ;;
     uninstall) uninstall ;;

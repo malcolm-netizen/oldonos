@@ -1,0 +1,8 @@
+# the patches for shairport-sync, in this order
+shairport-sync-anchor-clock.patch
+shairport-sync-timing-addresses.patch
+shairport-sync-position.patch
+shairport-sync-frames.patch
+shairport-sync-cover-leak.patch
+shairport-sync-volume-pipe.patch
+shairport-sync-pipe-commands.patch

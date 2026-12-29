@@ -1,0 +1,25 @@
+# Builds the packages and the image from all their sources, also once a week: so we learn first when a source of others has changed.
+# Nothing that was built is kept or published.
+name: packages
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        target: [oldonos, oldonos-alpine] # the Debian packages, the image
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build
+        run: podman build --network=host --target ${{ matrix.target }} -t localhost/try .
