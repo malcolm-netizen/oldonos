@@ -16,6 +16,8 @@
   Kasper Nielsen.
 - The Home app shows oldonos as the maker, the speaker as the model, and the versions of oldonos and shairport-sync (`speaker_model`), instead of
   `ShairportSync`. The model part is by Kasper Nielsen.
+- A room that was stopped while its speaker could not be reached is shown as `ready` again. `--status` said `connecting` until the next
+  start; the room itself worked.
 
 ## 0.6.0
 

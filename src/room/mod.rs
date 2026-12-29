@@ -280,7 +280,7 @@ impl Worker {
         if catch_unwind(AssertUnwindSafe(|| self.close_session())).is_err() {
             log!("[{}] ERROR: the speaker could not be given back", self.room.player.slug);
         }
-        if self.control.closed() {
+        if self.still_wanted() {
             self.retry_soon("panic", "internal error", 0.0);
         }
     }
@@ -433,9 +433,18 @@ impl Worker {
     /// Send nothing until the retry.
     fn pause(&mut self) {
         self.close_session();
-        if !self.control.closed() {
+        if !self.still_wanted() {
             self.retry_at = None;
         }
+    }
+
+    /// After everything was given back. If AirPlay has ended it meanwhile, that is reported here: the worker sleeps until the next start.
+    fn still_wanted(&self) -> bool {
+        let wanted = self.control.closed();
+        if !wanted {
+            self.control.report.stopped(self.ctx.now());
+        }
+        wanted
     }
 
     /// Set up a session, in place of the one that stopped playing if there is one.
@@ -474,7 +483,7 @@ impl Worker {
                 log!("[{}] open ERROR: {e}", self.room.player.slug);
                 let closed = self.session.take().and_then(|session| session.close().past);
                 self.past = closed.or(self.past.take());
-                if self.control.closed() {
+                if self.still_wanted() {
                     self.new_start(starts);
                     self.retry_soon("open failed", "could not start", 0.0);
                 }

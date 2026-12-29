@@ -1151,12 +1151,28 @@ fn stop_while_opening_gives_the_speaker_back() {
         b.time.advance(STOP_GRACE_S);
         until(|| !b.control.busy());
         assert!(b.home.calls().ends_with(&give_back_office()));
+        until(|| b.control.report.summary(b.ctx.now()).text == "ready");
         // the room is not stuck: AirPlay can come back
         b.control.start();
         until(|| lock(&b.control.wish).phase == Phase::Opening);
     });
     assert_eq!(b.sessions(), 0);
     b.assert_all_given_back();
+}
+
+/// The worker sleeps afterwards until the next start: what it does not report then stays wrong until that comes.
+#[test]
+fn stop_during_a_pause_or_after_a_panic_is_shown() {
+    let ended: [fn(&mut Worker); 2] = [Worker::pause, Worker::recover];
+    for end in ended {
+        let mut b = bench();
+        b.playing();
+        b.control.stop();
+        b.time.advance(STOP_GRACE_S);
+        end(&mut b.w);
+        assert!(!b.control.busy() && b.w.retry_at.is_none());
+        assert_eq!(b.control.report.summary(b.ctx.now()).text, "ready");
+    }
 }
 
 #[test]
