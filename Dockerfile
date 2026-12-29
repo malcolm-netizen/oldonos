@@ -10,7 +10,7 @@ ARG NQPTP_COMMIT=ab8fb67483411640fd7f1e193889482f2421c37c
 ARG FFMPEG_TAG=n8.1
 ARG FFMPEG_COMMIT=9047fa1b084f76b1b4d065af2d743df1b40dfb56
 # of the package oldonos-airplay: raise it when only a patch changes
-ARG REV=6
+ARG REV=7
 
 # the sources of others, once for both systems: fetched, compared and patched
 FROM docker.io/library/alpine:3.23 AS source-tools

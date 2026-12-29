@@ -1,0 +1,61 @@
+shairport-sync 5.9: go on when the sender changes the sample rate, e.g. from 48 to 44.1 kHz.
+The time of a block was worked out with the rate of the block played before. More than about 6 s after the anchor, the
+first block of the new rate then seemed to be late and was dropped, and so were all others, because only a played block
+sets the new rate: silence until the next anchor, usually the next song. Buffered audio only.
+
+--- a/ap2_buffered_audio_processor.c
++++ b/ap2_buffered_audio_processor.c
+@@ -609,7 +609,11 @@
+         // config.audio_decoded_buffer_desired_length;
+         uint64_t buffer_should_be_time;
+ 
+-        int have_valid_time = (frame_to_local_time(timestamp, &buffer_should_be_time, conn) == 0);
++        // Use the rate of this very block. With the former rate, the blocks after a change of the rate
++        // can seem to be late: they would be dropped, and so the rate would never change.
++        int have_valid_time =
++            (frame_to_ptp_local_time_at_rate(timestamp, get_ssrc_rate(payload_ssrc),
++                                             &buffer_should_be_time, conn) == 0);
+ 
+         // A slight problem here is that counting the number of buffers may not be sufficient,
+         // because the actual device may be
+--- a/rtp.c
++++ b/rtp.c
+@@ -1598,12 +1598,14 @@
+     return 0;
+ }
+ 
+-int frame_to_ptp_local_time(uint32_t timestamp, uint64_t *time, rtsp_conn_info *conn) {
++// "rate" is that of the frame at "timestamp". It need not be conn->input_rate yet: that changes only
++// when the first block of a new rate is passed to the player.
++int frame_to_ptp_local_time_at_rate(uint32_t timestamp, uint32_t rate, uint64_t *time,
++                                    rtsp_conn_info *conn) {
+   int result = -1;
+   uint64_t anchor_rtptime_extended = 0;
+   uint64_t anchor_local_time = 0;
+   uint64_t extension_reference = 0;
+-  uint32_t rate = conn->input_rate; // it can be changed by the player thread, so take a copy
+   if ((rate != 0) &&
+       (get_ptp_anchor_local_time_info_extended(conn, &anchor_rtptime_extended, &anchor_local_time,
+                                                &extension_reference) == clock_ok)) {
+@@ -1619,6 +1621,10 @@
+   return result;
+ }
+ 
++int frame_to_ptp_local_time(uint32_t timestamp, uint64_t *time, rtsp_conn_info *conn) {
++  return frame_to_ptp_local_time_at_rate(timestamp, conn->input_rate, time, conn);
++}
++
+ int local_ptp_time_to_frame(uint64_t time, uint32_t *frame, rtsp_conn_info *conn) {
+   int result = -1;
+   uint64_t anchor_rtptime_extended = 0;
+--- a/rtp.h
++++ b/rtp.h
+@@ -22,6 +22,8 @@
+ int have_timestamp_timing_information(rtsp_conn_info *conn);
+ 
+ int frame_to_local_time(uint32_t timestamp, uint64_t *time, rtsp_conn_info *conn);
++int frame_to_ptp_local_time_at_rate(uint32_t timestamp, uint32_t rate, uint64_t *time,
++                                    rtsp_conn_info *conn);
+ int local_time_to_frame(uint64_t time, uint32_t *frame, rtsp_conn_info *conn);
+ 
+ #ifdef CONFIG_AIRPLAY_2
