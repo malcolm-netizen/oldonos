@@ -10,7 +10,9 @@ AirPlay 2 for older Sonos speakers without native AirPlay, in sync with HomePods
 - Every Sonos speaker without native AirPlay appears in AirPlay, e.g. as "Office Sonos". No configuration required.
 - Multi-room playback, together with HomePods and other AirPlay 2 speakers
 - AAC and ALAC from the iPhone are passed to the speaker unchanged
-- Volume in both directions, title and cover art; optionally, pause and play on the speaker control the iPhone
+- Volume in both directions, title and cover art
+- Pause at the speaker disconnects only that room, or pauses the iPhone and all rooms ([your choice](#configuration))
+- Guided installer with update and rollback, web interface for the settings
 - The previous source and volume are restored after playback
 
 ## Speakers
@@ -39,13 +41,21 @@ Tested with Sonos software 27.3 (build 86.11-82170), December 2026. A Sonos upda
 
 ## Installation
 
+> [!NOTE]
+> **This is the beta of 0.6.1**, for testing. The stable version is [0.6.0](https://github.com/malcolm-netizen/oldonos/tree/main).
+>
+> - **0.6.0 is already installed:** run `git fetch`, `git switch beta` and `./install.sh` in its folder. The settings are kept, and `./install.sh rollback`
+>   returns to 0.6.0.
+> - **Leave the beta** once 0.6.1 is released: `git switch main`, then `./install.sh update`.
+> - **Problems:** please open an issue with the output of `sudo oldonos --report`.
+
 ### Installer (Linux, 64-bit)
 
 Install Git first: `sudo apt install git` on Debian and Raspberry Pi OS, `sudo dnf install git` on Fedora, `sudo zypper install git` on
 openSUSE, `apk add git` on Alpine. Then:
 
 ```sh
-git clone https://github.com/malcolm-netizen/oldonos.git
+git clone -b beta https://github.com/malcolm-netizen/oldonos.git
 cd oldonos
 ./install.sh
 ```
@@ -63,7 +73,8 @@ installation; on Debian the script asks which one to use:
 The script also asks for a user name and password for the web interface. It lists missing packages, stopped services and closed firewall ports,
 and asks once before changing anything. Use `./install.sh --verbose` for plain output without progress bar and live log.
 
-Tested on Debian 13, Fedora 45, Alpine 3.23 and openSUSE Leap 16.
+Tested on Debian 13, Fedora 45, Alpine 3.23 and openSUSE Leap 16. On a read-only system, such as an openSUSE transactional server, the script names
+the command for missing packages instead of installing them.
 
 ```sh
 sudo oldonos --status                  # check
@@ -114,7 +125,7 @@ podman machine init
 podman machine start
 
 # build
-git clone https://github.com/malcolm-netizen/oldonos.git
+git clone -b beta https://github.com/malcolm-netizen/oldonos.git
 cd oldonos
 podman build --platform linux/arm64 --target oldonos -t oldonos-debs .    # takes a few minutes
 podman create --name oldonos-debs oldonos-debs none
@@ -143,7 +154,7 @@ Installation, update and removal were tested on Debian 13, but not with real spe
 
 ```sh
 # install
-git clone https://github.com/malcolm-netizen/oldonos.git
+git clone -b beta https://github.com/malcolm-netizen/oldonos.git
 cd oldonos
 sudo docker compose up -d --build
 sudo install -m 755 deploy/oldonos /usr/local/bin/oldonos
@@ -187,6 +198,8 @@ Office + Sub   192.0.2.11   ● playing 31 min   AAC 48 kHz   unchanged 0.3 Mbit
 native AirPlay: Kitchen
 ```
 
+**Rooms out of sync?** Pause for more than 8 seconds, then play again. This happens on a slow network, usually Wi-Fi.
+
 To report a problem, open an issue and include the output of `sudo oldonos --report`, or of *Create report* in the web interface. The report
 contains no room names, addresses or songs, and is never sent automatically.
 
@@ -195,7 +208,7 @@ contains no room names, addresses or songs, and is never sent automatically.
 Optional.
 
 **Web interface:** `http://ADDRESS:7099/settings`, using the address of the computer. It configures which speakers appear in AirPlay, their names,
-which ones may be used as helpers, and the maximum volume. `sudo oldonos --login` enables it or changes the password,
+which ones may be used as helpers, the maximum volume for all or single rooms, and what pause at the speaker does. `sudo oldonos --login` enables it or changes the password,
 `sudo oldonos --no-login` disables it. The connection is not encrypted: use a unique password and never expose the port to the Internet.
 
 <img src="docs/images/web-interface.png" width="400" alt="The web interface: speakers, AirPlay names, helpers and maximum volume">
