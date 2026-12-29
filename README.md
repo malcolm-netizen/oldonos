@@ -32,8 +32,9 @@ cd oldonos
 sudo ./install.sh
 ```
 
-The script asks for your system and, before it changes anything there, whether it may install missing packages, start services and open the
-ports of a firewall. Then it builds everything from source, some minutes, and starts oldonos. Debian 13 is what it is developed with.
+The script asks for your system and whether you want the settings page in the browser, with a name and a password of your own. It asks
+again before it installs missing packages, starts services or opens the ports of a firewall. Then it builds everything from source, some
+minutes, and starts oldonos. Debian 13 is what it is developed with.
 
 ```sh
 sudo oldonos --status                  # check
@@ -147,6 +148,7 @@ Play something on the iPhone, open the AirPlay list and choose the room. To see 
 | `sudo oldonos --network` | how the speakers are connected |
 | `sudo oldonos --refresh` | the rooms after a new search |
 | `sudo oldonos --debug` | the detailed log, live |
+| `sudo oldonos --login` | nothing: it switches the settings page on or sets a new name and password |
 
 ```
 Room           Address      State              Received     Sent                   Buffer   Sent again    Song
@@ -157,7 +159,14 @@ native AirPlay: Kitchen
 
 ## Configuration
 
-Not needed to start. Create the file with `sudo nano` and the path:
+Not needed to start.
+
+In the browser: `http://ADDRESS:7099/settings`, with the address of the computer. The page shows all speakers: which appear in AirPlay, under
+what name and which may help others, and the loudest volume. `sudo oldonos --login` switches it on or sets a new password,
+`sudo oldonos --no-login` switches it off. The connection is not encrypted: use a password you have nowhere else, and never open the port to the
+Internet.
+
+Everything else is in a file, also what the page changes. Create it with `sudo nano` and the path:
 
 | Installed with | File |
 |---|---|

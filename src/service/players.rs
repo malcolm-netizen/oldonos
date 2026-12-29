@@ -15,12 +15,15 @@ use crate::service::allocations::Allocations;
 use crate::service::child::Child;
 use crate::service::hook_files::HookFiles;
 use crate::service::pipes::PipeReader;
+use crate::service::settings_page::{Zone, Zones};
 use crate::speakers::discovery::Discovery;
 use crate::speakers::plan::Player;
+use crate::speakers::topology::Topology;
 use crate::time::lock;
 use crate::track::http_server::{RoomView, Rooms};
 use crate::track::metadata::Parser;
 use crate::track::nowplaying::NowPlaying;
+use crate::util::slugify;
 
 /// The title may come this long before the first sound.
 const EARLY_TITLE_S: f64 = 15.0;
@@ -51,6 +54,8 @@ pub struct Players {
     running: BTreeMap<String, Running>,
     /// for the other threads
     pub rooms: Rooms,
+    /// all speakers with a name, for the settings page
+    pub zones: Zones,
     /// that should run
     desired: BTreeMap<String, Player>,
     /// to remove or change once their session has ended
@@ -73,6 +78,7 @@ impl Players {
             allocations,
             running: BTreeMap::new(),
             rooms: Rooms::default(),
+            zones: Zones::default(),
             desired: BTreeMap::new(),
             deferred: HashSet::new(),
             misses: HashMap::new(),
@@ -91,6 +97,7 @@ impl Players {
         let Discovery { plan, topology, native_unknown, .. } = found;
         self.ctx.directory.update(&topology);
         self.ctx.registry.set_order(plan.helpers);
+        self.remember_zones(&topology, &plan.native);
         self.ctx.registry.set_native(plan.native);
         self.ctx.registry.set_wired(topology.members().filter(|m| m.wired).map(|m| m.uuid.clone()).collect());
         if native_unknown.is_some() && !self.running.is_empty() {
@@ -117,6 +124,20 @@ impl Players {
             }
         }
         self.reconcile();
+    }
+
+    fn remember_zones(&self, topology: &Topology, native: &HashSet<String>) {
+        let mut zones: Vec<Zone> = Vec::new();
+        for m in topology.members().filter(|m| m.visible() && !m.is_zone_bridge) {
+            // the description may be missing in this search
+            let model = self.ctx.directory.get(&m.uuid).map_or(String::new(), |m| m.model().into());
+            // two rooms with the same name are one in the settings, too
+            if !zones.iter().any(|z| slugify(&z.name) == slugify(&m.zone_name)) {
+                zones.push(Zone { name: m.zone_name.clone(), model, native: native.contains(&m.uuid) });
+            }
+        }
+        zones.sort_by_key(|z| z.name.to_lowercase());
+        *lock(&self.zones) = zones;
     }
 
     pub fn serve_hooks(&mut self) {
@@ -264,7 +285,7 @@ mod tests {
     use super::*;
     use crate::room::tests::context;
     use crate::speakers::plan::Plan;
-    use crate::speakers::topology::{Group, Member, Topology};
+    use crate::speakers::topology::{Group, Member};
     use crate::time::tests::FakeTime;
     use crate::time::Time;
     use crate::track::nowplaying::tests::next_track;

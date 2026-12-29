@@ -1,5 +1,5 @@
 //! The command line.
-use std::io::{BufRead, BufReader, ErrorKind, Write};
+use std::io::{BufRead, BufReader, ErrorKind, IsTerminal, Write};
 use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -11,6 +11,7 @@ use crate::report::events::Event;
 use crate::report::socket;
 use crate::service::allocations::{ports_for, Allocations, UDP_PORT_RANGE};
 use crate::service::config::Config;
+use crate::service::login::{self, Login};
 use crate::speakers::commands::{Network, Speakers};
 use crate::speakers::directory::Directory;
 use crate::speakers::discovery::{discover, local_ip_toward, Discovery};
@@ -26,6 +27,8 @@ usage: oldonos OPTION
   --refresh   look for speakers now, not only every few minutes
   --network   how the speakers are connected: cable or through which other one
   --debug     the detailed log, live until Ctrl-C
+  --login     name and password of the settings page in the browser: set them, or new ones
+  --no-login  switch the settings page off
   --version   the version
   --help      this text
 ";
@@ -37,6 +40,8 @@ enum Action {
     Refresh,
     Network,
     Debug,
+    Login,
+    NoLogin,
     Version,
     Help,
     // for the system and for finding a fault, see docs/details.md
@@ -45,12 +50,14 @@ enum Action {
     NowPlaying,
 }
 
-const ACTIONS: [(&str, Action); 12] = [
+const ACTIONS: [(&str, Action); 14] = [
     ("status", Action::Status),
     ("log", Action::Log),
     ("refresh", Action::Refresh),
     ("network", Action::Network),
     ("debug", Action::Debug),
+    ("login", Action::Login),
+    ("no-login", Action::NoLogin),
     ("version", Action::Version),
     ("help", Action::Help),
     ("-v", Action::Version),
@@ -105,6 +112,8 @@ pub fn main(args: impl Iterator<Item = String>) -> i32 {
         }
         Action::Log => show_log(&data, &display),
         Action::Debug => show_debug(&data, &display),
+        Action::Login => set_login(&data).and_then(|text| show(&text)),
+        Action::NoLogin => remove_login(&data).and_then(|text| show(&text)),
         Action::Discover => show_discovery(&data).and_then(|text| show(&(text + "\n"))),
         Action::NowPlaying => now_playing(&data).and_then(|text| show(&(text + "\n"))),
     };
@@ -177,6 +186,61 @@ fn show_discovery(data: &Path) -> Result<String, String> {
     // computed from the saved state, not written
     let mut allocations = Allocations::new(&data.join("state/allocations.json"), config.max_rooms);
     Ok(describe(&config, &found, &mut allocations))
+}
+
+/// One line of the user; `hidden`: a password, not shown on a terminal
+fn read_line(prompt: &str, hidden: bool) -> Result<String, String> {
+    let terminal = std::io::stdin().is_terminal();
+    if terminal {
+        eprint!("{prompt}");
+    }
+    // SAFETY: plain C structures, and the file descriptor of the standard input is open
+    let shown = (terminal && hidden).then(|| unsafe {
+        let mut settings: libc::termios = std::mem::zeroed();
+        libc::tcgetattr(0, &mut settings);
+        let mut quiet = settings;
+        quiet.c_lflag &= !libc::ECHO;
+        libc::tcsetattr(0, libc::TCSAFLUSH, &quiet);
+        settings
+    });
+    let mut line = String::new();
+    let read = std::io::stdin().lock().read_line(&mut line);
+    if let Some(settings) = shown {
+        // SAFETY: as above
+        unsafe { libc::tcsetattr(0, libc::TCSAFLUSH, &settings) };
+        eprintln!();
+    }
+    read.map_err(|e| e.to_string())?;
+    Ok(line.trim_end_matches(['\n', '\r']).into())
+}
+
+/// Asks on a terminal; else the name is the first line and the password the second.
+fn set_login(data: &Path) -> Result<String, String> {
+    let config = Config::load(&data.join("config.json")).map_err(|e| format!("invalid configuration: {e}"))?;
+    if config.http_port == 0 {
+        return Err("the web server is off: \"http_port\" is 0 in config.json".into());
+    }
+    let user = read_line("Name for the settings page [admin]: ", false)?.trim().to_string();
+    let password = read_line("Password, at least 8 characters: ", true)?;
+    if std::io::stdin().is_terminal() && read_line("The same again: ", true)? != password {
+        return Err("the two passwords are not the same, nothing was changed".into());
+    }
+    let new = Login::new(if user.is_empty() { "admin" } else { &user }, &password)?;
+    new.save(data).map_err(|e| match e.kind() {
+        ErrorKind::PermissionDenied => "only for the administrator, try it with sudo".into(),
+        _ => format!("cannot be saved: {e}"),
+    })?;
+    let ip = config.local_ip.or_else(|| local_ip_toward(Ipv4Addr::new(192, 0, 2, 1)).ok()).unwrap_or(Ipv4Addr::LOCALHOST);
+    Ok(format!("Saved. The settings page: http://{ip}:{}/settings\n", config.http_port))
+}
+
+fn remove_login(data: &Path) -> Result<String, String> {
+    match std::fs::remove_file(login::path(data)) {
+        Ok(()) => Ok("The settings page is off.\n".into()),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok("The settings page was off already.\n".into()),
+        Err(e) if e.kind() == ErrorKind::PermissionDenied => Err("only for the administrator, try it with sudo".into()),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 fn now_playing(data: &Path) -> Result<String, String> {

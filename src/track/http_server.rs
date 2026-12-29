@@ -5,6 +5,7 @@
 //! GET /nowplaying/<room>.json   one room
 //! GET /cover/<room>             current cover (404 if there is none)
 //! NOTIFY /speaker/<room>        only for the speaker of the room: its volume was changed, or somebody has paused it
+//! /settings...                  the settings page, with name and password: service/settings_page.rs
 //! ```
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -18,6 +19,7 @@ use serde_json::{json, Value};
 
 use crate::room::Control;
 use crate::room::session::RoomParts;
+use crate::service::settings_page::{Request, SettingsPage};
 use crate::time::lock;
 
 const MAX_REQUEST: u64 = 64 << 10;
@@ -74,7 +76,24 @@ fn answer(rooms: &BTreeMap<String, RoomView>, path: &str, base_url: &str, known_
     Some(Answer { status, content_type: cover.content_type, etag: Some(etag), body })
 }
 
-fn serve(stream: &TcpStream, own: SocketAddr, rooms: &Rooms) -> io::Result<()> {
+/// Never kept by a browser, never inside the page of somebody else, and without the permission for others the rest has.
+fn serve_settings(mut stream: &TcpStream, page: &SettingsPage, request: &Request) -> io::Result<()> {
+    let (status, content_type, body) = page.answer(request);
+    let ask = if status.starts_with("401") { "WWW-Authenticate: Basic realm=\"oldonos\", charset=\"UTF-8\"\r\n" } else { "" };
+    let mut out = format!(
+        "HTTP/1.0 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\n{ask}\
+         X-Content-Type-Options: nosniff\r\nReferrer-Policy: same-origin\r\nContent-Security-Policy: default-src 'none'; \
+         script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\n\r\n",
+        body.len()
+    )
+    .into_bytes();
+    if request.method != "HEAD" {
+        out.extend(body);
+    }
+    stream.write_all(&out)
+}
+
+fn serve(stream: &TcpStream, own: SocketAddr, rooms: &Rooms, page: &SettingsPage) -> io::Result<()> {
     stream.set_read_timeout(Some(TIMEOUT))?;
     stream.set_write_timeout(Some(TIMEOUT))?;
     let mut reader = BufReader::new(stream.take(MAX_REQUEST));
@@ -83,6 +102,7 @@ fn serve(stream: &TcpStream, own: SocketAddr, rooms: &Rooms) -> io::Result<()> {
     let mut words = first.split_whitespace();
     let (method, path) = (words.next().unwrap_or(""), words.next().unwrap_or(""));
     let (mut host, mut etag, mut length) = (own.to_string(), String::new(), 0);
+    let mut request = Request { method: method.into(), ..Request::default() };
     for line in lines {
         let line = line?;
         let Some((name, value)) = line.split_once(':') else { break };
@@ -90,10 +110,18 @@ fn serve(stream: &TcpStream, own: SocketAddr, rooms: &Rooms) -> io::Result<()> {
             "host" => host = value.trim().into(),
             "if-none-match" => etag = value.trim().into(),
             "content-length" => length = value.trim().parse().unwrap_or(0),
+            "authorization" => request.authorization = value.trim().into(),
+            "origin" => request.origin = value.trim().into(),
+            "content-type" => request.content_type = value.trim().into(),
             _ => {}
         }
     }
     let path = path.split('?').next().unwrap_or("");
+    if path.starts_with("/settings") {
+        (request.path, request.host) = (path.into(), host);
+        reader.take(length).read_to_end(&mut request.body)?;
+        return serve_settings(stream, page, &request);
+    }
     let found = match method {
         "GET" | "HEAD" => {
             let rooms = lock(rooms).clone();
@@ -131,7 +159,7 @@ fn serve(stream: &TcpStream, own: SocketAddr, rooms: &Rooms) -> io::Result<()> {
 }
 
 /// -> the port it listens on
-pub fn start(ip: Ipv4Addr, port: u16, rooms: Rooms) -> io::Result<u16> {
+pub fn start(ip: Ipv4Addr, port: u16, rooms: Rooms, page: Arc<SettingsPage>) -> io::Result<u16> {
     let listener = TcpListener::bind((ip, port))?;
     let own = listener.local_addr()?;
     let clients = Arc::new(AtomicUsize::new(0));
@@ -145,9 +173,9 @@ pub fn start(ip: Ipv4Addr, port: u16, rooms: Rooms) -> io::Result<u16> {
                 clients.fetch_sub(1, Relaxed);
                 continue;
             }
-            let (rooms, count) = (rooms.clone(), clients.clone());
+            let (rooms, page, count) = (rooms.clone(), page.clone(), clients.clone());
             let serving = thread::Builder::new().name("http".into()).spawn(move || {
-                let _ = serve(&stream, own, &rooms); // the client went away
+                let _ = serve(&stream, own, &rooms, &page); // the client went away
                 count.fetch_sub(1, Relaxed);
             });
             if serving.is_err() {
@@ -165,6 +193,7 @@ mod tests {
     use crate::room::tests::context;
     use crate::room::volume::tests::event;
     use crate::room::volume::Knob;
+    use crate::service::login::{tests::basic, Login};
     use crate::speakers::plan::Player;
     use crate::track::metadata::tests::COVER;
     use crate::track::nowplaying::NowPlaying;
@@ -172,7 +201,7 @@ mod tests {
 
     #[test]
     fn answers() {
-        let (_dir, ctx, _) = context();
+        let (dir, ctx, _) = context();
         let rooms = Rooms::default();
         for slug in ["office", "kitchen"] {
             let player = Player {
@@ -189,7 +218,7 @@ mod tests {
             lock(&rooms).insert(slug.into(), RoomView { parts, control });
         }
         play_track(&lock(&rooms)["office"].parts.meta);
-        let port = start(Ipv4Addr::LOCALHOST, 0, rooms.clone()).unwrap();
+        let port = start(Ipv4Addr::LOCALHOST, 0, rooms.clone(), Arc::new(SettingsPage::new(dir.0.clone(), Default::default()))).unwrap();
         let ask = |request: &str| {
             let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
             stream.write_all(format!("{request}\r\n\r\n").as_bytes()).unwrap();
@@ -224,5 +253,11 @@ mod tests {
         assert!(notify("office").starts_with(b"HTTP/1.0 200") && notify("nope").starts_with(b"HTTP/1.0 404"));
         assert_eq!(lock(&rooms)["office"].parts.knob.take().unwrap().or(None), Some(33));
         assert!(ask("").starts_with(b"HTTP/1.0 404"));
+        let settings = |more: &str| String::from_utf8(ask(&format!("GET /settings HTTP/1.1\r\nHost: b{more}"))).unwrap();
+        assert!(settings("").starts_with("HTTP/1.0 404"));
+        Login::new("admin", "long enough").unwrap().save(&dir.0).unwrap();
+        let refused = settings("");
+        assert!(refused.starts_with("HTTP/1.0 401") && refused.contains("WWW-Authenticate: Basic") && !refused.contains("Allow-Origin"));
+        assert!(settings(&format!("\r\nAuthorization: {}", basic("admin", "long enough"))).ends_with("</html>\n"));
     }
 }

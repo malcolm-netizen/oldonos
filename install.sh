@@ -48,6 +48,16 @@ choose() {
     if [ -t 0 ]; then read -r answer; else answer=; say "$1 (no terminal)"; fi
     answer=${answer:-$1}
 }
+# a password, not shown while it is typed
+read_hidden() {
+    printf '%s' "$1"
+    trap 'stty echo; echo; exit 1' INT TERM
+    stty -echo
+    read -r answer
+    stty echo
+    trap - INT TERM
+    say
+}
 debian() { [ "$system" = debian ]; }
 alpine() { [ "$system" = alpine ]; }
 
@@ -91,6 +101,42 @@ check_computer() {
     [ "$(awk '/MemTotal|SwapTotal/ { kb += $2 } END { print int(kb / 1024) }' /proc/meminfo)" -ge 800 ] ||
         say "  Warning: less than 800 MB of memory and swap, building may fail."
     [ "$(df -Pm /var | awk 'NR == 2 { print $4 }')" -ge 4000 ] || say "  Warning: less than 4 GB free, building may fail."
+}
+
+# only at the first installation; saved when the program is there
+ask_login() {
+    login=
+    ! installed || return 0
+    say "oldonos has a page for the browser: which speakers appear in AirPlay, their names, the loudest volume. It needs a name and a password."
+    ask "  Switch this page on?" || { say "  It stays off. Later: oldonos --login"; say; return 0; }
+    while :; do
+        printf '  Name [admin]: '
+        read -r login
+        login=${login:-admin}
+        case $login in *:*) say "  No colon in the name, please." ;; *) break ;; esac
+    done
+    while :; do
+        read_hidden "  Password, at least 8 characters: "
+        password=$answer
+        if [ ${#password} -lt 8 ]; then say "  Too short."; continue; fi
+        read_hidden "  The same again: "
+        [ "$password" != "$answer" ] || break
+        say "  Not the same, once more."
+    done
+    say
+}
+
+save_login() {
+    [ -n "$login" ] || return 0
+    step "Settings page"
+    if page=$(printf '%s\n%s\n' "$login" "$password" | oldonos --login 2>>$LOG); then
+        say "ok"
+        page=${page##* }
+    else
+        page=
+        say "could not be switched on. Try it again: oldonos --login"
+    fi
+    password=
 }
 
 find_missing() {
@@ -296,7 +342,8 @@ install_program() {
         else
             mkdir -p "$(dirname $QUADLET)"
             install -m 644 deploy/oldonos.container $QUADLET
-            { systemctl daemon-reload && systemctl restart oldonos; } >>$LOG 2>&1 || failed
+            { systemctl daemon-reload && systemctl restart oldonos; } >>$LOG 2>&1 ||
+                { journalctl -u oldonos -o cat -n 8 --no-pager >>$LOG 2>&1; failed; }
         fi
     fi
     say "ok, $version"
@@ -314,6 +361,7 @@ stays_up() {
 install_all() {
     log_before=$(wc -l 2>/dev/null <$LOG || echo 0)
     choose_system
+    ask_login
     check_computer
     check_packages
     check_firewall
@@ -325,10 +373,17 @@ install_all() {
     step "Service"
     stays_up || stop "does not run. Why, as root: $log"
     say "runs"
+    page=
+    save_login
     if [ -n "$rooms" ]; then
         say "Ready. The rooms appear in the AirPlay list of the iPhone or Mac within a minute, e.g. as \"Office Sonos\"."
     else
         say "Ready, but no Sonos without AirPlay was found. oldonos goes on looking for them; they have to be in the same network."
+    fi
+    if [ -n "$page" ]; then
+        say "Settings: $page as \"$login\". Another password, as root: oldonos --login"
+    else
+        say "Settings in the browser, as root: oldonos --login"
     fi
     say "What it does, as root: oldonos --status"
     if debian; then

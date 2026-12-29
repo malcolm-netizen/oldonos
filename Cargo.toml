@@ -10,9 +10,11 @@ description = "AirPlay 2 for Sonos speakers without it"
 alac-encoder = "0.3"
 base64 = "0.22"
 libc = "0.2"
+pbkdf2 = "0.12"
 roxmltree = "0.20"
 serde_json = { version = "1", features = ["preserve_order"] }
 sha1 = "0.10"
+sha2 = "0.10"
 unicode-normalization = "0.1"
 
 [profile.release]

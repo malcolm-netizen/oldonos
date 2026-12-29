@@ -26,6 +26,8 @@ use crate::service::child::{Child, KILL_AFTER_S};
 use crate::service::config::{Config, LiveConfig};
 use crate::service::players::Players;
 use crate::service::shairport;
+use crate::service::login;
+use crate::service::settings_page::SettingsPage;
 use crate::speakers::commands::Network;
 use crate::speakers::directory::Directory;
 use crate::speakers::discovery::{discover, Discovery};
@@ -260,10 +262,13 @@ impl Service {
         if port == 0 {
             return;
         }
-        match http_server::start(ip, port, self.players.rooms.clone()) {
+        let page = Arc::new(SettingsPage::new(self.ctx.data_dir.clone(), self.players.zones.clone()));
+        match http_server::start(ip, port, self.players.rooms.clone(), page) {
             Ok(port) => {
                 self.ctx.http_port.store(port, Relaxed);
                 log!("http: now-playing server on http://{ip}:{port}/nowplaying.json");
+                let on = login::path(&self.ctx.data_dir).exists();
+                log!("settings page: {}", if on { format!("http://{ip}:{port}/settings") } else { "off, see oldonos --login".into() });
             }
             Err(e) => log!("ERROR: http: cannot listen: {e}"),
         }

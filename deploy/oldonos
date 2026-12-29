@@ -3,4 +3,5 @@
 engine=podman
 command -v podman >/dev/null 2>&1 && podman container exists oldonos || ! command -v docker >/dev/null 2>&1 || engine=docker
 if [ -t 0 ] && [ -t 1 ]; then exec $engine exec -it -e NO_COLOR oldonos oldonos "$@"; fi
+case $* in *login*) exec $engine exec -i oldonos oldonos "$@" ;; esac # name and password by the standard input
 exec $engine exec -e NO_COLOR oldonos oldonos "$@"

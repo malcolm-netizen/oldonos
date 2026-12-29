@@ -36,7 +36,7 @@ pub struct Plan {
 }
 
 /// Without the characters that libconfig does not take inside a string.
-fn clean_airplay_name(name: &str) -> String {
+pub fn clean_airplay_name(name: &str) -> String {
     name.chars().filter(|&c| c != '"' && c != '\\' && c >= ' ').collect::<String>().trim().into()
 }
 
