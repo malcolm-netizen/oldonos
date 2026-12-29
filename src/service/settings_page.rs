@@ -6,6 +6,7 @@
 //! GET  /settings.js     its script
 //! GET  /settings.json   the present settings and the speakers
 //! POST /settings.json   the changed ones
+//! GET  /settings/report the report to send to somebody who helps
 //! ```
 use std::fs;
 use std::path::PathBuf;
@@ -18,6 +19,7 @@ use sha1::{Digest, Sha1};
 
 use crate::service::config::Config;
 use crate::service::login::{self, Login};
+use crate::service::problem_report;
 use crate::speakers::plan::clean_airplay_name;
 use crate::time::lock;
 use crate::util::{atomic_write_json, file_sig, slugify, FileSig};
@@ -59,6 +61,7 @@ pub struct SettingsPage {
     /// one at a time: nobody can try many passwords at once
     checking: Mutex<()>,
     writing: Mutex<()>,
+    reporting: Mutex<()>,
 }
 
 fn text(status: &'static str, body: &str) -> Reply {
@@ -127,7 +130,7 @@ fn changed(raw: &Value, zones: &[Zone], change: &Value) -> Result<Value, String>
 
 impl SettingsPage {
     pub fn new(data: PathBuf, zones: Zones) -> Self {
-        SettingsPage { data, zones, accepted: Mutex::default(), checking: Mutex::default(), writing: Mutex::default() }
+        SettingsPage { data, zones, accepted: Mutex::default(), checking: Mutex::default(), writing: Mutex::default(), reporting: Mutex::default() }
     }
 
     fn allows(&self, sig: FileSig, authorization: &str) -> bool {
@@ -161,6 +164,10 @@ impl SettingsPage {
             ("GET" | "HEAD", "/settings.js") => ("200 OK", "text/javascript; charset=utf-8", include_bytes!("settings.js").to_vec()),
             ("GET", "/settings.json") => self.present(),
             ("POST", "/settings.json") => self.save(request),
+            ("GET", "/settings/report") => {
+                let _one_at_a_time = lock(&self.reporting);
+                text("200 OK", problem_report::create(&self.data).trim_end())
+            }
             _ => text("404 Not Found", "not found"),
         }
     }

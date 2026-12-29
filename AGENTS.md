@@ -11,6 +11,7 @@ results of tests: `docs/measured.md`.
 | Test | `cargo test` on Linux, then the seven runs with `tests/isolated/run.py` (`docs/development.md`) |
 | See what the rooms do, or what happened | `oldonos --status`, `oldonos --log` |
 | See which speaker is connected through which | `oldonos --network` (asks the speakers, changes nothing) |
+| Help somebody with a problem | ask for `oldonos --report` (asks the speakers, changes nothing, no private data) |
 | See what the bridge would set up | `oldonos discover` (asks the speakers, changes nothing) |
 | Read the live log | on the host, as root: `journalctl -u oldonos`, or `oldonos --debug` |
 | Change a setting | edit `config.json` in the data directory; `docs/details.md` says which keys need a restart |

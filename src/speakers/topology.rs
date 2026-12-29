@@ -33,6 +33,11 @@ pub struct Member {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Description {
     pub model: String,
+    /// "1" or "2": S1 or S2
+    pub generation: String,
+    /// the version the Sonos app shows, and the longer one behind it
+    pub software: String,
+    pub build: String,
     pub has_audio_in: bool,
 }
 
@@ -159,8 +164,12 @@ pub fn parse_zone_group_state(text: &str) -> soap::Result<Topology> {
 
 pub fn parse_description(text: &str) -> Description {
     let mut services = text.split("<serviceType>").skip(1).filter_map(|s| s.split('<').next());
+    let value = |key: &str| soap::extract(text, key).unwrap_or_default().trim().to_string();
     Description {
-        model: soap::extract(text, "modelName").unwrap_or_default().trim().into(),
+        model: value("modelName"),
+        generation: value("swGen"),
+        software: value("displayVersion"),
+        build: value("softwareVersion"),
         has_audio_in: services.any(|s| s.trim() == AUDIO_IN_SERVICE),
     }
 }
@@ -247,9 +256,11 @@ pub mod tests {
     #[test]
     fn descriptions() {
         let with = parse_description(include_str!("../../tests/fixtures/device_description_audioin.xml"));
-        assert_eq!(with, Description { model: "Sonos Play:5".into(), has_audio_in: true });
+        assert_eq!((with.model.as_str(), with.has_audio_in), ("Sonos Play:5", true));
         let without = parse_description(include_str!("../../tests/fixtures/device_description_no_audioin.xml"));
-        assert_eq!(without, Description { model: "Sonos Play:3".into(), has_audio_in: false });
+        assert_eq!((without.model.as_str(), without.has_audio_in), ("Sonos Play:3", false));
+        let d = parse_description("<softwareVersion>86.11-1</softwareVersion><swGen>2</swGen><displayVersion>27.3</displayVersion>");
+        assert_eq!((d.generation.as_str(), d.software.as_str(), d.build.as_str()), ("2", "27.3", "86.11-1"));
     }
 
     #[test]

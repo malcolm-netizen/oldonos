@@ -12,6 +12,7 @@ use crate::report::socket;
 use crate::service::allocations::{ports_for, Allocations, UDP_PORT_RANGE};
 use crate::service::config::Config;
 use crate::service::login::{self, Login};
+use crate::service::problem_report;
 use crate::speakers::commands::{Network, Speakers};
 use crate::speakers::directory::Directory;
 use crate::speakers::discovery::{discover, local_ip_toward, Discovery};
@@ -27,6 +28,7 @@ usage: oldonos OPTION
   --refresh   look for speakers now, not only every few minutes
   --network   how the speakers are connected: cable or through which other one
   --debug     the detailed log, live until Ctrl-C
+  --report    versions, speakers, settings and the last problems, to send to somebody who helps; without names and addresses
   --login     name and password of the settings page in the browser: set them, or new ones
   --no-login  switch the settings page off
   --version   the version
@@ -40,6 +42,7 @@ enum Action {
     Refresh,
     Network,
     Debug,
+    Report,
     Login,
     NoLogin,
     Version,
@@ -50,12 +53,13 @@ enum Action {
     NowPlaying,
 }
 
-const ACTIONS: [(&str, Action); 14] = [
+const ACTIONS: [(&str, Action); 15] = [
     ("status", Action::Status),
     ("log", Action::Log),
     ("refresh", Action::Refresh),
     ("network", Action::Network),
     ("debug", Action::Debug),
+    ("report", Action::Report),
     ("login", Action::Login),
     ("no-login", Action::NoLogin),
     ("version", Action::Version),
@@ -112,6 +116,10 @@ pub fn main(args: impl Iterator<Item = String>) -> i32 {
         }
         Action::Log => show_log(&data, &display),
         Action::Debug => show_debug(&data, &display),
+        Action::Report => {
+            eprintln!("asking the speakers, this takes some seconds ...");
+            show(&problem_report::create(&data))
+        }
         Action::Login => set_login(&data).and_then(|text| show(&text)),
         Action::NoLogin => remove_login(&data).and_then(|text| show(&text)),
         Action::Discover => show_discovery(&data).and_then(|text| show(&(text + "\n"))),

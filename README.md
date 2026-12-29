@@ -148,6 +148,7 @@ Play something on the iPhone, open the AirPlay list and choose the room. To see 
 | `sudo oldonos --network` | how the speakers are connected |
 | `sudo oldonos --refresh` | the rooms after a new search |
 | `sudo oldonos --debug` | the detailed log, live |
+| `sudo oldonos --report` | versions, speakers, settings and the last problems, to send to somebody who helps |
 | `sudo oldonos --login` | nothing: it switches the settings page on or sets a new name and password |
 
 ```
@@ -156,6 +157,9 @@ Hall           192.0.2.20   ○ ready
 Office + Sub   192.0.2.11   ● playing 31 min   AAC 48 kHz   unchanged 0.3 Mbit/s   286 ms   1 of 64,190   ♪ Some Song – Some Band
 native AirPlay: Kitchen
 ```
+
+Something does not work? Add the text of `sudo oldonos --report`, or of *Create report* on the settings page, to an issue. Names of rooms,
+addresses and songs are left out, and nothing is sent by itself.
 
 ## Configuration
 

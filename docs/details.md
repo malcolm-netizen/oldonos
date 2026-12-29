@@ -200,6 +200,10 @@ switches them off. For the system and for finding a fault there are three more, 
 the root of SonosNet's spanning tree (speakers near each other may talk directly), how well the two hear each other (below 15 is weak,
 in yellow) and how fast it accepts a connection, 20 times in 4 s. A speaker without these pages is "unknown".
 
+`oldonos --report` asks the speakers itself, too, and always writes the same parts: versions, speakers, settings, the last 20 problems of the
+short log. `System` is S1 or S2, `Software` the version the Sonos app shows and the longer one behind it, both as the speaker reports them;
+"?" is what it does not report. Rooms are numbers, the same in all parts of one report. Addresses, IDs, songs and texts of the user are left out.
+
 The detailed log (`--debug`, `journalctl`) has everything that is needed to find a fault afterwards, with milliseconds; lines of the
 short one are marked `[user]` there. A `--debug` ends when two newer ones were started. The `sender:` in it is what the device says
 about itself: in a group the name may be that of another one. What `--status` and `--log` say:

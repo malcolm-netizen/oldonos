@@ -7,6 +7,7 @@ pub mod hook_files;
 pub mod login;
 pub mod pipes;
 pub mod players;
+pub mod problem_report;
 pub mod settings_page;
 pub mod shairport;
 pub mod supervisor;

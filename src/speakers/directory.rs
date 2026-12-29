@@ -171,7 +171,7 @@ mod tests {
         let d = Directory::new(&dir.0.join("speakers.json"));
         let mut topo = sample();
         for m in topo.members_mut().filter(|m| [KITCHEN, SUB, TV].contains(&m.uuid.as_str())) {
-            m.description = Some(Description { model: "M".into(), has_audio_in: true });
+            m.description = Some(Description { model: "M".into(), has_audio_in: true, ..Description::default() });
             m.boot_seq = 5;
         }
         d.update(&topo);

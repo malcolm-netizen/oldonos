@@ -88,4 +88,24 @@ $("form").addEventListener("submit", async (event) => {
     say(e.message, true);
   }
 });
+$("report").addEventListener("click", async () => {
+  $("report").disabled = true;
+  $("reported").textContent = "Asking the speakers, this takes some seconds ...";
+  try {
+    const answer = await fetch("/settings/report");
+    const text = (await answer.text()).trim();
+    if (!answer.ok) throw new Error(text);
+    $("text").value = text;
+    $("text").hidden = $("copy").hidden = false;
+    $("reported").textContent = "";
+  } catch (e) {
+    $("reported").textContent = e.message;
+  }
+  $("report").disabled = false;
+});
+$("copy").addEventListener("click", () => {
+  $("text").select();
+  // navigator.clipboard is only there with https
+  $("reported").textContent = document.execCommand("copy") ? "Copied" : "Select the text and copy it by hand.";
+});
 ask().then(show).catch((e) => say(e.message, true));

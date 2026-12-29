@@ -21,6 +21,7 @@
   footer div { max-width: 40rem; margin: 0 auto; padding: .75rem 1rem; display: flex; align-items: center; gap: 1rem; }
   button { font: inherit; padding: .55rem 1.4rem; border: 0; border-radius: .4rem; background: var(--accent); color: Canvas; }
   button:disabled { opacity: .4; }
+  textarea { width: 100%; margin-top: .75rem; box-sizing: border-box; font: 13px/1.4 ui-monospace, monospace; white-space: pre; overflow: auto; }
   .bad { color: light-dark(#b00020, #ff8a8a); }
 </style>
 <h1>oldonos settings</h1>
@@ -37,6 +38,12 @@
     </div>
   </section>
 </form>
+<section>
+  <h2>Something does not work?</h2>
+  <p>A report with versions, speakers, settings and the last problems, for whoever helps you. It has no names of rooms, no addresses and no songs, and nothing is sent.</p>
+  <button type="button" id="report">Create report</button> <button type="button" id="copy" hidden>Copy</button> <span id="reported" role="status"></span>
+  <textarea id="text" aria-label="Report" readonly hidden rows="16"></textarea>
+</section>
 <footer><div><button id="save" form="form" disabled>Save</button><span id="message" role="status">Loading ...</span></div></footer>
 <script src="/settings.js"></script>
 </html>

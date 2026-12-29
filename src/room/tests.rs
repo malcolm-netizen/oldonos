@@ -134,7 +134,7 @@ fn bench_with(settings: impl FnOnce(&mut Config)) -> Bench {
          Location=\"http://{KITCHEN_IP}:1400/x\"/></ZoneGroup></ZoneGroups>"
     );
     let mut topo = parse_zone_group_state(&line_in).unwrap();
-    topo.members_mut().for_each(|m| m.description = Some(Description { model: "M".into(), has_audio_in: true }));
+    topo.members_mut().for_each(|m| m.description = Some(Description { model: "M".into(), has_audio_in: true, ..Description::default() }));
     directory.update(&topo);
     let registry = Arc::new(Registry::default());
     registry.set_order(vec![KITCHEN.into()]);

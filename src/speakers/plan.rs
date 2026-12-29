@@ -200,7 +200,7 @@ mod tests {
         assert_eq!(zones.len(), 2 + p.players.len());
         assert!(zones.iter().all(|m| m.visible() && !m.is_zone_bridge));
 
-        let line_in = Description { model: String::new(), has_audio_in: true };
+        let line_in = Description { has_audio_in: true, ..Description::default() };
         topo.members_mut().find(|m| m.uuid == TV).unwrap().description = Some(line_in);
         let native = HashSet::from([KITCHEN.to_string()]);
         let p = make_plan(&topo, &Config::default(), &native);

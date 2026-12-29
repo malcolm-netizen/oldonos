@@ -1,0 +1,20 @@
+name: Something does not work
+description: A room is missing, does not start, stops or sounds wrong
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+      description: Also from which device the music comes, and when it happened.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: >-
+        The text of `sudo oldonos --report`, or of "Create report" on the settings page. It has no names of rooms, no addresses and no songs.
+        Read it before you send it: everybody can see what is written here.
+      render: text
+    validations:
+      required: false
