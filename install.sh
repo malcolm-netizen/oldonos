@@ -28,7 +28,7 @@ This version of oldonos cannot be built any more. Look for a newer one (git pull
         why="The disk is full. Building needs 4 GB."
     elif this_run | grep -qi 'signal: 9\|cannot allocate memory\|out of memory\|^Killed\|fatal error: Killed'; then
         why="Not enough memory. Building needs 1 GB: stop other programs, add swap or build on another computer (README.md)."
-    elif this_run | grep -qi 'cannot be fetched\|could not resolve\|temporary failure\|name resolution\|no such host\|timed\? \?out\|connection re\|unable to connect\|failed to fetch\|network is unreachable\|temporary error'; then
+    elif this_run | grep -qi 'cannot be fetched\|could not resolve\|temporary failure\|name resolution\|no such host\|timed\? \?out\|connection re\|unable to connect\|failed to fetch\|network is unreachable\|temporary error\|transient error'; then
         why="A download failed. Is this computer online? Otherwise try again later; nothing is broken."
     fi
     stop "
