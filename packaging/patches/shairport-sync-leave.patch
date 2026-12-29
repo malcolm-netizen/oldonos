@@ -1,0 +1,29 @@
+shairport-sync 5.9, after shairport-sync-pipe-commands.patch: the FIFO takes "leave", too.
+For a speaker that was paused by its own button and shall not pause the source: it closes the connection of the source, so
+that only this speaker leaves the group.
+
+--- a/remote/remote.c
++++ b/remote/remote.c
+@@ -32,6 +32,7 @@
+ #include <errno.h>
+ #include <fcntl.h>
+ #include <math.h>
++#include <sys/socket.h>
+ #include <sys/stat.h>
+ 
+ // these are indexed by simple_command_t
+@@ -711,6 +712,14 @@
+         remote_simple_command(rcsc_play);
+         continue;
+       }
++      if (strcmp(line, "leave") == 0) {
++        // as if the network had failed: the source goes on with the other speakers
++        pthread_rwlock_rdlock(&principal_conn_lock);
++        if (principal_conn != NULL)
++          shutdown(principal_conn->fd, SHUT_RDWR);
++        pthread_rwlock_unlock(&principal_conn_lock);
++        continue;
++      }
+       double volume = strtod(line, &rest);
+       double exact_to = 1E-3;
+       if ((rest != line) && (*rest == ' '))

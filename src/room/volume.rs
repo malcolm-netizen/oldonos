@@ -100,7 +100,7 @@ impl Knob {
     }
 }
 
-/// Hand a volume or a command (`pause`, `play`) to shairport-sync; an error if that does not listen.
+/// Hand a volume or a command (`pause`, `play`, `leave`) to shairport-sync; an error if that does not listen.
 pub fn tell_shairport(pipe: &Path, line: &str) -> io::Result<()> {
     let mut file = OpenOptions::new().write(true).custom_flags(libc::O_NONBLOCK).open(pipe)?;
     file.write_all(format!("{line}\n").as_bytes())

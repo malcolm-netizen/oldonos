@@ -3,3 +3,4 @@ nqptp-late-timeline.patch
 nqptp-no-outbidding.patch
 nqptp-silent-sender.patch
 nqptp-change-offset.patch
+nqptp-new-peers.patch

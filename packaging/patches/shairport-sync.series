@@ -8,3 +8,4 @@ shairport-sync-volume-pipe.patch
 shairport-sync-pipe-commands.patch
 shairport-sync-model.patch
 shairport-sync-rate-change.patch
+shairport-sync-leave.patch

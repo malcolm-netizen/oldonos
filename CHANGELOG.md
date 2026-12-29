@@ -17,8 +17,10 @@
 - After a crash, only the mute state is restored on a borrowed speaker that is in use again, e.g. for the TV. By Kasper Nielsen.
 - The Home app shows oldonos as the manufacturer, the speaker model, and the versions of oldonos and shairport-sync (`speaker_model`), instead of
   `ShairportSync`. The model part is by Kasper Nielsen.
-- The volume at the speaker always reaches the sender; `follow_speaker` only enables pause and play. It enabled both before.
+- The volume at the speaker always reaches the sender; `follow_speaker` only enables pause and play. It enabled both before. While it is
+  disabled, a pause at the speaker disconnects only that room from AirPlay; before, the speaker started again by itself.
 - Fixed: rooms could stay silent until the next song when the sender changed from 48 to 44.1 kHz or back, e.g. while another room was added.
+- Fixed: the rooms could jump by up to half a second against HomePods when a device joined or left while the network was slow.
 - Fixed: a room could stay silent until the next song if the sender gave its time by the clock of the former clock master.
 - Fixed: `--status` showed `connecting` for a room that was stopped while its speaker was unreachable.
 - Clearer wording in the installer, the commands and the documentation.

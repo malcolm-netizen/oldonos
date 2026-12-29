@@ -32,7 +32,7 @@ Tested with Sonos software 27.3 (build 86.11-82170), December 2026. A Sonos upda
 ## Requirements
 
 - **At least two Sonos speakers.** Starting the first room requires a second, idle speaker for about 4 seconds.
-- **A Linux computer with a wired connection** (Ethernet), amd64 or arm64. Wi-Fi can cause dropouts.
+- **A Linux computer with a wired connection** (Ethernet), amd64 or arm64. Wi-Fi can cause dropouts and put rooms out of sync.
 - **Only one bridge of this kind** in the network.
 - **No other AirPlay receiver on the same computer.** The Debian packages replace Debian's `shairport-sync` and
   `nqptp` with their own versions.

@@ -114,6 +114,11 @@ impl Control {
         }
     }
 
+    /// The room has left AirPlay by itself: no grace period.
+    fn leave(&self) {
+        lock(&self.wish).stop_at = Some(self.ctx.now());
+    }
+
     pub fn capture(&self, seconds: f64) {
         lock(&self.wish).capture_s = Some(seconds);
     }
@@ -318,6 +323,10 @@ impl Worker {
             capture.inspect(|&seconds| session.capture(seconds));
             session.follow_sender(!stopping);
             session.tick(&self.features, now);
+            if session.left {
+                self.control.leave();
+                return true;
+            }
             if session.deaf && self.retry_at.is_none() {
                 self.retry_at = Some(now);
             }

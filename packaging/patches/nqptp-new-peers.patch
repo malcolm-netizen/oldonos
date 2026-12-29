@@ -1,0 +1,74 @@
+License: GPL-2.0-only, as nqptp.
+nqptp 1.2.9: a device that joins or leaves the group no longer makes the rooms jump.
+The new timing peer group clears all clocks, and the first sample after it was taken as it came. Delayed on the radio, it
+moved the playback by that delay (500 ms seen). Now the same grandmaster goes on with the offset known before.
+Applies after nqptp-change-offset.patch. Test: nqptp-late-timeline-test.c
+
+--- a/nqptp-clock-sources.h
++++ b/nqptp-clock-sources.h
+@@ -92,6 +92,10 @@
+   int clock_is_active;
+   uint64_t clock_validity_expiration_time;
+   int reset_clock_smoothing;
++  // what was known when a new timing peer group came while the clock was active
++  uint64_t remembered_grandmaster;
++  uint64_t remembered_offset;
++  uint64_t remembered_time;
+ } client_record;
+ 
+ extern client_record clients[MAX_CLIENTS];
+--- a/nqptp-message-handlers.c
++++ b/nqptp-message-handlers.c
+@@ -44,6 +44,22 @@
+   return hexcharbuffer;
+ }
+ 
++// A new timing peer group clears all clocks, e.g. when a device joins. The grandmaster often stays.
++static void remember_grandmaster(client_record *client) {
++  int i;
++  client->remembered_grandmaster = 0;
++  client->remembered_time = 0;
++  for (i = 0; (i < MAX_CLOCKS) && (client->clock_is_active != 0); i++) {
++    clock_source_private_data *clock = &client->clocks_private[i];
++    if ((clock->previous_offset_grandmaster != 0) &&
++        (clock->previous_offset_time > client->remembered_time)) {
++      client->remembered_grandmaster = clock->previous_offset_grandmaster;
++      client->remembered_offset = clock->previous_offset;
++      client->remembered_time = clock->previous_offset_time;
++    }
++  }
++}
++
+ void handle_control_port_messages(char *buf, ssize_t recv_len, uint64_t reception_time) {
+   if (recv_len != -1) {
+     if ((buf != NULL) && (recv_len > 0)) {
+@@ -132,6 +148,7 @@
+             // clock keeps going, it seems so there is nothing to do here.
+           } else if ((command == NULL) || ((strcmp(command, "T") == 0) && (ip_list == NULL))) {
+             debug(2, "Stop Timing for client \"%s\".", get_client_name(client_id));
++            client->remembered_grandmaster = 0; // it may sleep from now on
+             client->clock_is_active = 0;
+             debug(2, "Clear timing peer group.");
+             // Clear only THIS client's clocks. When this cleared a daemon-wide
+@@ -146,6 +163,7 @@
+           } else {
+             debug(2, "Start Timing for client \"%s\".", get_client_name(client_id));
+             int gc;
++            remember_grandmaster(client);
+             for (gc = 0; gc < MAX_CLOCKS; gc++) {
+               memset(&clock_private_info[gc], 0, sizeof(clock_source_private_data));
+             }
+@@ -594,6 +612,13 @@
+                   0.000000001 * time_since_previous_offset,
+                   grandmasterClockIsStopped != 0 ? ", grandmaster clock stopped" : "");
+           smoothed_offset = offset;
++          // The first sample may have been delayed on the radio, which makes its offset too small.
++          // If this grandmaster was followed until just now, go on with what was known.
++          int64_t delay = client->remembered_offset - offset;
++          if ((client->remembered_grandmaster == clock_private_info->grandmasterIdentity) &&
++              (reception_time - client->remembered_time < 60000000000L) && (delay > 0) &&
++              (delay < 1000000000L))
++            smoothed_offset = client->remembered_offset;
+           // clock_private_info->follow_up_number = 0;
+           clock_private_info->mastership_start_time =
+               reception_time; // mastership is reset to this time...

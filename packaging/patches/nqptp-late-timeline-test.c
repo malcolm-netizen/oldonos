@@ -18,9 +18,9 @@ static void fu(uint64_t o){send_fu(SENDER,o);}
 /* what shairport-sync does with the published data */
 static uint64_t aclk; static int64_t atime,alocal; static void sps(void){if(id!=aclk){atime-=chg;aclk=id;}alocal=atime-(int64_t)off;}
 int main(void){
-  const uint64_t A=0xAA,B=0xBB,OA=300000000000000ULL,OB=OA-112214540000000ULL; const char*N[]={"both together","identity first (0.5 s)","timeline first (0.5 s)","new master keeps old timeline","quick A-B-A, identity first","sender silent, B sends itself","sender silent, a stranger sends","100 changes, delayed samples"};
+  const uint64_t A=0xAA,B=0xBB,OA=300000000000000ULL,OB=OA-112214540000000ULL; const char*N[]={"both together","identity first (0.5 s)","timeline first (0.5 s)","new master keeps old timeline","quick A-B-A, identity first","sender silent, B sends itself","sender silent, a stranger sends","100 changes, delayed samples","a device joins, delayed samples"};
   int bad=0;
-  for(int s=0;s<8;s++){
+  for(int s=0;s<9;s++){
     memset(clients,0,sizeof clients);clients[0].clock_is_active=1;C->flags=1<<clock_is_in_use;
     ann(A);for(int i=0;i<40;i++)fu(OA);aclk=A;atime=5000000000000LL+OA;sps();int64_t good=alocal,worst=0;
     #define FROM(f,o) do{send_fu(f,o);sps();int64_t e=llabs(alocal-good);if(e>worst)worst=e;}while(0)
@@ -33,6 +33,7 @@ int main(void){
     if(s==5){ann(B);for(int i=0;i<80;i++)FROM(B,OB);if(id!=B)bad++;}
     if(s==6){for(int i=0;i<80;i++)FROM(0xCC,OB);if(id!=A)bad++;}
     if(s==7){for(int n=1;n<=100;n++){int b=n&1;ann(b?B:A);for(int i=0;i<40;i++)STEP((b?OB:OA)-(i%8==5?0:(uint64_t)(1+(n*7+i*13)%60)*1000000));}}
+    if(s==8){for(int n=0;n<5;n++){char t[]="x T 1.2.3.4";handle_control_port_messages(t,sizeof t,now);C->flags=1<<clock_is_in_use;ann(A);for(int i=0;i<40;i++)STEP(OA-(uint64_t)(i==0?500:(n*7+i*13)%60)*1000000);}if(worst>50000000)bad++;}
     double end=llabs(alocal-good)/1e6;printf("%-32s worst error %16.3f ms  at end %16.3f ms\n",N[s],worst/1e6,end);if(end>50)bad++;}
   printf("awakening sequences sent to working clocks: %d\n",pokes); if(pokes)bad++;
   return bad;}

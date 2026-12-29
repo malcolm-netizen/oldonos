@@ -95,6 +95,8 @@ pub struct Session {
     pub key: Key,
     /// The speaker takes no audio any more: only a new session helps.
     pub deaf: bool,
+    /// It was paused by its button and has left AirPlay, the other rooms play on: give it back.
+    pub left: bool,
 }
 
 /// The button of the speaker; goes on with the next session.
@@ -162,6 +164,7 @@ impl Session {
             hidden_pause_until: 0.0,
             key: Key::default(),
             deaf: false,
+            left: false,
         }
     }
 
@@ -319,11 +322,7 @@ impl Session {
         if now >= self.subscribe_at {
             self.subscribe(ip, now);
         }
-        if self.ctx.config.get().follow_speaker {
-            self.follow_keys(now);
-        } else if let Some((_, plays)) = self.room.knob.take_plays() {
-            self.plays = plays; // up to date in case it is enabled now
-        }
+        self.follow_keys(now);
         let Some(db) = self.volume_db else { return };
         if self.volume_failed.is_some() || self.volume_back.is_some() || now - self.volume_set_at < VOLUME_SETTLED_S {
             return;
@@ -337,7 +336,8 @@ impl Session {
         }
     }
 
-    /// Paused at the speaker: the others would play on, and this one be silent until the next song. So the sender pauses.
+    /// Paused at the speaker: the others would play on, and this one be silent until the next song. So the sender pauses,
+    /// or without `follow_speaker` only this room leaves AirPlay.
     /// The speaker closes its port for the audio then, and reports nothing when somebody wants it to play again. So it gets a new
     /// session as soon as the sender has paused: it plays silence, and the next press is a pause again, which starts the sender.
     fn follow_keys(&mut self, now: f64) {
@@ -351,7 +351,9 @@ impl Session {
         let hidden = now < self.hidden_pause_until && self.audio.as_ref().is_some_and(|audio| audio.refused());
         let reported = if hidden { Some((true, false)) } else { reported.map(|(plays, _)| (self.plays, plays)) };
         if let Some((played, plays)) = reported.or_else(|| self.paused_unreported(now).then_some((true, false))) {
-            if has_source && !self.pressed && !self.deaf && played && !plays {
+            if has_source && !self.pressed && !self.deaf && played && !plays && !self.ctx.config.get().follow_speaker {
+                self.left = self.tell_sender("leave", "pause, only this room");
+            } else if has_source && !self.pressed && !self.deaf && played && !plays {
                 let wanted = !self.sender_plays;
                 (self.pressed, self.key_wants_play) = (true, wanted);
                 self.hidden_pause_until = 0.0;

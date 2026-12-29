@@ -78,7 +78,7 @@ else in the file. User name and password hash (PBKDF2) are stored in `web-login.
 | `timing.default` | `{"lead_ms": 400, "hold_ms": 420}` | see *Sync* (0..3000 ms); a new `lead_ms` counts from the next session on |
 | `timing.rooms` | `{}` | the same per room, also `volume_max` |
 | `volume_max` | `100` | Sonos volume at full AirPlay volume |
-| `follow_speaker` | `false` | pause and play at the speaker or in the Sonos app reach the sender, see *Buttons of the speaker*; the volume always does |
+| `follow_speaker` | `false` | pause and play at the speaker or in the Sonos app reach the sender, see *Buttons of the speaker*; the volume always does. `false`: a pause only disconnects that room |
 | `format` | `"auto"` | how the audio is sent, see *Formats*; `"pcm"` (as until 0.2.0), `"alac"` or `"aac"` = the same for all rooms |
 | `helper_timeout_s` | `60` | how long a start waits for a helper |
 | `sonos_metadata` | `"promotion"` | title and cover for the speaker at the start; `"off"` = never |
@@ -109,14 +109,14 @@ Rooms are named after their zone, `"Büro"` → `buero`, in files, logs and `tim
 ## Buttons of the speaker
 
 Volume and mute always reach the sender. Pause and play are off by default: `"follow_speaker": true` in `config.json`, or the web interface, enables
-them without a restart, also for playing rooms. While they are off, a speaker paused by its button
-starts again after about 15 s.
+them without a restart, also for playing rooms. While they are off, a pause at the speaker only
+disconnects that room from AirPlay, and the others play on.
 
 | At the speaker or in the Sonos app | What happens |
 |---|---|
 | volume | the sender's slider of this room follows. Above `volume_max` it shows full and the speaker stays as loud as set |
 | mute, unmute | the sender's volume goes to mute, and back to the former one |
-| pause while it plays | the sender pauses, and with it all rooms of the group |
+| pause while it plays | the sender pauses, and with it all rooms of the group; if disabled, only this room leaves AirPlay |
 | play (the same button) | the sender plays again; sound was back 1.7 to 2.1 s after the button (Play:3 with a Sub) |
 | play/pause while the sender is paused from its own side and the room still has its session | the sender plays (derived from the code, not tested) |
 | next, previous song | not offered for our stream |
@@ -156,7 +156,7 @@ disconnected. Also if you remove that room in AirPlay while it is paused, its sp
 |---|---|
 | Hearing of it | `SUBSCRIBE` to the `RenderingControl` and `AVTransport` events of the speaker, renewed every 5 min; `NOTIFY` comes to `http_port` and is taken only from the speaker of that room. A speaker that refuses the audio, or has not asked for the time for 5 s, is asked for its state |
 | Passing it on | `room/volume.rs` (the inverse of `map_volume`), only once the speaker has the stream itself, and 1 s after the bridge has set a volume |
-| Receiver | patches `shairport-sync-volume-pipe.patch` and `-pipe-commands.patch`: a FIFO named by `VOLUME_PIPE`; each line is `pause`, `play` or an AirPlay volume with, optionally, how exact it is. Commands count each; of the volumes only the latest one, and one that says nothing new is ignored |
+| Receiver | patches `shairport-sync-volume-pipe.patch` and `-pipe-commands.patch`, `-leave.patch`: a FIFO named by `VOLUME_PIPE`; each line is `pause`, `play`, `leave` or an AirPlay volume with, optionally, how exact it is. Commands count each; of the volumes only the latest one, and one that says nothing new is ignored |
 | No loop | what the bridge has set itself is no change. Only one volume is on its way at a time; when it comes back as `pvol`, the speaker is not set to it again |
 | After a pause | the speaker takes no audio any more, so the room gets a new session once the sender has paused. It "plays" silence, and the next press is reported again. `play` is sent once more if there is no sound after 2 s |
 

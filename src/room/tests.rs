@@ -592,7 +592,7 @@ fn after_a_pause_at_the_speaker_the_room_is_not_kept_for_ever() {
 }
 
 #[test]
-fn by_default_only_the_volume_at_the_speaker_reaches_the_sender() {
+fn by_default_a_pause_at_the_speaker_ends_only_this_room() {
     let mut b = bench();
     fs::create_dir(b.dir.0.join("volume")).unwrap();
     let pipe = b.dir.0.join("volume/office.pipe");
@@ -601,14 +601,22 @@ fn by_default_only_the_volume_at_the_speaker_reaches_the_sender() {
     send(&b.meta, b"ssnc", b"pvol", "-15.00,0.00,0.00,0.00");
     b.start();
     b.play(6.0);
-    for state in ["PLAYING", "PAUSED_PLAYBACK"] {
-        b.w.room.knob.report(OFFICE_IP.into(), &transport(state));
-        b.play(1.0);
-    }
-    assert_eq!(sent(), "");
+    b.w.room.knob.report(OFFICE_IP.into(), &transport("PLAYING"));
     b.w.room.knob.report(OFFICE_IP.into(), &event(Some(36), None));
     b.play(1.0);
     assert_eq!(sent(), "-12.000\n");
+    fs::write(&pipe, "").unwrap();
+    b.w.room.knob.report(OFFICE_IP.into(), &transport("PAUSED_PLAYBACK"));
+    b.play(1.0);
+    assert_eq!(sent(), "leave\n");
+    b.assert_all_given_back(); // at once
+    assert!(!b.control.busy());
+    b.control.stop(); // shairport-sync reports the end, too
+    b.play(20.0);
+    assert!(!b.control.busy());
+    b.control.start(); // chosen again on the phone
+    b.play(6.0);
+    assert!(b.promoted());
 }
 
 #[test]
