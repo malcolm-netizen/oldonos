@@ -2,7 +2,8 @@
 # The package oldonos: the bridge, its hooks and unit. The AirPlay receiver is a package of its own, see mkdeb-airplay.sh.
 # Runs in the Dockerfile stage "oldonos-bridge-build".
 set -euo pipefail
-root=/pkg/oldonos version=$(/usr/bin/oldonos --version) arch=$(dpkg --print-architecture)
+# 0.6.1~beta.1 is older than 0.6.1, 0.6.1-beta.1 would be newer
+root=/pkg/oldonos version=$(/usr/bin/oldonos --version | tr - "~") arch=$(dpkg --print-architecture)
 mkdir -p "$root"/{DEBIAN,usr/bin,usr/lib/oldonos/hooks,usr/lib/systemd/system,usr/lib/sysusers.d,usr/share/oldonos/licenses} /out-oldonos
 cp /src/LICENSE /src/NOTICE.md /src/licenses/*.txt "$root/usr/share/oldonos/licenses/"
 install -m 0755 /usr/bin/oldonos "$root/usr/bin/"

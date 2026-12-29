@@ -42,7 +42,7 @@ pub struct Config {
     pub max_rooms: i64,
     pub base_port: i64,
     pub shairport_verbose: bool,
-    /// AirPlay announces the model of the speaker and Sonos as its maker, not "ShairportSync"
+    /// AirPlay announces the model of the speaker and oldonos as the maker, not "ShairportSync"
     pub speaker_model: bool,
     pub seed_ips: Vec<Ipv4Addr>,
     pub hooks_dir: String,

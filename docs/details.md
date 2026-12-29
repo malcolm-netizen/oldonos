@@ -89,7 +89,7 @@ else in the file. Name and password: `web-login.json` in the data directory, the
 | `local_ip` ® | `"auto"` | address of the bridge the speakers talk to |
 | `base_port` ® | `7100` | RTSP port of the first room; UDP from 6100, 20 per room |
 | `max_rooms` ® | `20` | number of port/ID slots; nqptp serves 16 rooms at most (`MAX_CLIENTS`), more are untested |
-| `speaker_model` ® | `true` | AirPlay announces the model of the speaker (e.g. `Play:1`) and Sonos as its maker, as Sonos does for its own AirPlay speakers, so an iPhone shows the same icon as for those; `false`: `ShairportSync` as before. A device that saw the room before keeps the old icon for a while |
+| `speaker_model` ® | `true` | what the Home app shows in the details of a room: maker `oldonos`, model e.g. `Sonos Play:1`, version e.g. `odn0.6.1-sps5.9` (oldonos and shairport-sync). The name and the icon stay the same. Home may go on showing the old details of a room it knows; `false`: `ShairportSync` as before |
 | `shairport_verbose` ® | `false` | run shairport-sync with `-v` |
 | `hooks_dir` ® | `/usr/lib/oldonos/hooks` | the hook scripts |
 

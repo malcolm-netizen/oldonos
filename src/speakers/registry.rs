@@ -128,8 +128,8 @@ impl Registry {
                 return false;
             }
         }
-        if !playing.is_empty() {
-            return true;
+        if playing.iter().any(|other| order.contains(other)) {
+            return true; // it can help
         }
         let idle = |other: &String| other != uuid && state.ours(other) && !wanted.contains(other) && !busy.contains(other);
         let shared = |loan: &Arc<Loan>| Arc::strong_count(loan) <= 2 && !wanted.contains(&loan.reservation.uuid);
@@ -230,10 +230,11 @@ impl Registry {
         (others, wanted, direct)
     }
 
-    /// Another one each time, in case one of them does not work.
+    /// Another one each time, in case one of them does not work. Never one that must not help: it is not in `order`.
     fn next_playing(&self) -> Option<Found> {
         let mut state = lock(&self.state);
-        let at = state.playing.iter().position(|uuid| !state.native.contains(uuid)).unwrap_or(0);
+        let find = |native: bool| state.playing.iter().position(|uuid| state.order.contains(uuid) && state.native.contains(uuid) == native);
+        let at = find(false).or_else(|| find(true))?;
         let uuid = state.playing.get(at)?.clone();
         state.playing.remove(at);
         state.playing.push(uuid.clone());
@@ -430,8 +431,10 @@ mod tests {
 
     #[test]
     fn after_a_failure_a_helper_of_its_own() {
-        let r = registry(&["A", "B"]);
+        let r = registry(&["A", "B", "C"]);
         let _b = r.reserve("B", SOON, &|| true).unwrap();
+        let _c = r.reserve("C", SOON, &|| true).unwrap();
+        r.set_playing("excluded", true);
         r.set_playing("B", true);
         let own = |timeout| r.find_helper(true, timeout, &|_, _| true, &|_| (), &|| true);
         let lent = borrow(&r).unwrap();

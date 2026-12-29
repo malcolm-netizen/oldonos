@@ -797,6 +797,7 @@ fn if_all_rooms_start_the_first_one_helps_the_others() {
 #[test]
 fn a_playing_room_helps_if_no_speaker_is_free() {
     let mut b = bench();
+    b.ctx.registry.set_order(strings(&[KITCHEN, OFFICE]));
     b.playing();
     b.home.set(KITCHEN_IP, &[("CurrentTransportState", "PLAYING")]); // somebody uses it
     let mut tv = second_room(&b);
@@ -817,6 +818,7 @@ fn a_playing_room_helps_if_no_speaker_is_free() {
 #[test]
 fn a_room_that_cannot_share_gets_a_helper_of_its_own() {
     let mut b = bench();
+    b.ctx.registry.set_order(strings(&[KITCHEN, OFFICE]));
     b.start();
     b.home.refuse(|name, args| name == "SetAVTransportURI" && args["CurrentURI"] == format!("x-rincon:{KITCHEN}"));
     let mut tv = second_room_starts(&b);
