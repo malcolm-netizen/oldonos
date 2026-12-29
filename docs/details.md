@@ -281,6 +281,7 @@ match the Sonos to the **first**. Put the microphone at the same distance from b
 | `slow answer: 192.0.2.11 took 1240 ms` | a speaker took 0.5 s or more for a command, normally a few ms: busy or poorly connected; several at once: congested network |
 | `rtx: 58 packets sent again` | packets lost on the radio; silent only if this takes longer than `lead_ms`; `slowed down`: they had to wait, see "Protecting the network" |
 | dropouts in several rooms at once, `under=`/`drop=` rise | the source: track change, sending device |
+| rooms out of sync with a HomePod or a newer Sonos | the network was slow, often because the bridge is on Wi-Fi: use a wired connection. Pause for more than 8 s, then every room starts with a new clock |
 | dropouts in one room | radio, see below; or a speaker on the cable of a Wi-Fi repeater: take the cable out or connect it to the router itself |
 
 The line `pkts=...` appears every minute per playing room: `rtx=` sent again/no longer available, `recov=` skips after a stall, `behind=` worst delay
