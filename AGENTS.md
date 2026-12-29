@@ -27,8 +27,8 @@ rooms.
 
 No series of small versions: collect the changes, check them completely, then publish one.
 
-The main system is Debian 13 (and Raspberry Pi OS 13): install, update and uninstall are tried there before every version. Fedora and Alpine
-are supported without that promise.
+The main system is Debian 13 (and Raspberry Pi OS 13): install, update and uninstall are tried there before every version. The
+container (`install.sh` on every other Linux) is supported without that promise.
 
 1. Raise the version in `Cargo.toml` and `Cargo.lock`; for a change of the receiver or its patches only `REV` in the
    `Dockerfile`. Never publish something else under a number that was used. Write the `CHANGELOG.md` entry, test.

@@ -39,9 +39,10 @@ Tried with Sonos software 27.3 (build 86.11-82170), December 2026. An update by 
 
 ## Installation
 
-### Debian 13, Raspberry Pi OS 13, Fedora, Alpine (64 bit)
+### With the script, on Linux (64 bit)
 
-Git is needed first: `sudo apt install git` on Debian and Raspberry Pi OS, `sudo dnf install git` on Fedora, `apk add git` on Alpine. Then:
+Git is needed first: `sudo apt install git` on Debian and Raspberry Pi OS, `sudo dnf install git` on Fedora, `sudo zypper install git` on
+openSUSE, `apk add git` on Alpine. Then:
 
 ```sh
 git clone https://github.com/malcolm-netizen/oldonos.git
@@ -49,9 +50,17 @@ cd oldonos
 ./install.sh
 ```
 
-Mostly pressing Enter is enough. The script asks for your system and for a name and password of the settings page in the browser. It shows
-what is missing on the computer, packages, services and ports of a firewall, and asks once before it changes that. Then it builds everything
-from source, some minutes, and starts oldonos. Debian 13 is what it is developed with.
+Mostly pressing Enter is enough. The script builds everything from source, some minutes, and starts oldonos:
+
+| | Where | What you get |
+|---|---|---|
+| **Local** | Debian 13, Raspberry Pi OS 13 | packages of the system |
+| **Container** | every Linux with systemd and Podman 4.4 or newer, and Alpine | a container of Podman, apart from the rest of the system |
+
+It goes through six numbered parts, one after the other, with a bar and the live log while it builds; `./install.sh --verbose` shows plain
+lines instead. On Debian it asks which of the two. It also asks for a name and password of the settings page in the browser. It shows what is missing on the
+computer, packages, services and ports of a firewall, and asks once before it changes that. Tried on Debian 13, Fedora 45, Alpine 3.23 and
+openSUSE Leap 16.
 
 ```sh
 sudo oldonos --status                  # check
@@ -121,12 +130,11 @@ sudo apt install ./oldonos*.deb    # brings everything it needs along
 sudo oldonos --status
 ```
 
-### Container, for any other Linux
+### Docker Compose
 
-Needs Docker Compose and a running avahi-daemon. Not for Docker Desktop on a Mac or Windows.
+For those who use Docker already. Needs a running avahi-daemon. Not for Docker Desktop on a Mac or Windows.
 
-Tried with Podman and systemd on openSUSE Leap 16. With Docker Compose, install, update and remove were tried on Debian 13, but not with real
-speakers.
+Install, update and remove were tried on Debian 13, but not with real speakers.
 
 ```sh
 # install
@@ -148,7 +156,6 @@ sudo rm /usr/local/bin/oldonos
 ```
 
 - Only if a firewall is active: open the ports in [deploy/firewall.md](deploy/firewall.md)
-- With Podman and systemd: [deploy/oldonos.container](deploy/oldonos.container), its first lines say how to install and update
 
 ## Usage
 
