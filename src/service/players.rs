@@ -325,7 +325,7 @@ mod tests {
 
     fn player(slug: &str, name: &str) -> Player {
         let uuid = format!("RINCON_{slug}");
-        Player { slug: slug.into(), uuid, zone_name: slug.into(), airplay_name: name.into(), ip: None, with_sub: false }
+        Player { slug: slug.into(), uuid, zone_name: slug.into(), airplay_name: name.into(), ip: None, with_sub: false, model: String::new() }
     }
 
     impl Bench {

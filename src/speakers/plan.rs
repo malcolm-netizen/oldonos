@@ -14,6 +14,8 @@ pub struct Player {
     pub airplay_name: String,
     pub ip: Option<Ipv4Addr>,
     pub with_sub: bool,
+    /// of the speaker, e.g. "Play:1", announced as the AirPlay model; "" while unknown
+    pub model: String,
 }
 
 impl Player {
@@ -105,6 +107,8 @@ pub fn make_plan(topo: &Topology, config: &Config, native: &HashSet<String>) -> 
             airplay_name: name,
             ip: m.ip,
             with_sub: topo.bonded_with(&m.uuid).iter().any(|b| b.model().to_lowercase().contains("sub")),
+            // as Sonos announces its own AirPlay speakers: "Sonos One" -> "One"
+            model: clean_airplay_name(m.model().strip_prefix("Sonos ").unwrap_or(m.model())),
         });
     }
     // Speakers without a player first. With the helper as the source, those with a line-in come before all others:

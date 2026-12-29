@@ -13,6 +13,7 @@
 - The search for another bridge no longer depends on the model a bridge announces.
 - `helper_exclude`: zone names that are never borrowed as a helper, e.g. a soundbar that plays the TV.
 - After a crash, a borrowed speaker that is in use by now (e.g. it plays the TV) only gets its mute state back, without Stop and its former URI.
+- AirPlay announces the model of the speaker and Sonos as its maker (`speaker_model`), so iOS shows the icon it shows for Sonos' own AirPlay speakers. Patch for shairport-sync: `general.model` and `general.manufacturer`.
 
 ## 0.6.0
 

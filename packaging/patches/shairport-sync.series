@@ -6,3 +6,4 @@ shairport-sync-frames.patch
 shairport-sync-cover-leak.patch
 shairport-sync-volume-pipe.patch
 shairport-sync-pipe-commands.patch
+shairport-sync-model.patch

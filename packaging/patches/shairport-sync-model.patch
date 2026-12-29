@@ -1,0 +1,51 @@
+shairport-sync 5.9: model and manufacturer in the AirPlay announcement from the settings general.model and
+general.manufacturer, instead of always "ShairportSync" and none.
+
+--- i/common.h
++++ w/common.h
+@@ -386,6 +386,7 @@ typedef struct {
+   char *firmware_version;
+   // use these in information requests
+   char *model;
++  char *manufacturer; // NULL: not announced
+   char *srcvers;
+   char *osvers;
+   unsigned int vv; // may be associated with different volume control arrangements
+--- i/mdns/mdns_services.c
++++ w/mdns/mdns_services.c
+@@ -146,6 +146,8 @@ int mdns_build_airplay_record(mdns_service_record *r, const char *instance, uint
+     TRY(mdns_record_add(r, "isGroupLeader=0"));
+   }
+   TRY(addf(r, "model=%s", config.model));
++  if (config.manufacturer != NULL)
++    TRY(addf(r, "manufacturer=%s", config.manufacturer));
+   TRY(mdns_record_add(r, "protovers=1.1"));
+   TRY(addf(r, "pi=%s", config.airplay_pi));
+   TRY(addf(r, "psi=%s", config.airplay_psi));
+--- i/rtsp.c
++++ w/rtsp.c
+@@ -1282,6 +1282,8 @@ plist_t generateInfoPlist(rtsp_conn_info *conn) {
+     plist_dict_set_item(response_plist, "pi", plist_new_string(config.airplay_pi));
+     plist_dict_set_item(response_plist, "name", plist_new_string(config.service_name));
+     plist_dict_set_item(response_plist, "model", plist_new_string(config.model));
++    if (config.manufacturer != NULL)
++      plist_dict_set_item(response_plist, "manufacturer", plist_new_string(config.manufacturer));
+     plist_dict_set_item(response_plist, "pk",
+                         plist_new_data((const char *)config.airplay_pk, sizeof(config.airplay_pk)));
+     char senderAddress[256];
+--- i/shairport.c
++++ w/shairport.c
+@@ -727,6 +727,13 @@ int parse_options(int argc, char **argv) {
+       if (config_lookup_non_empty_string(config.cfg, "general.name", &str)) {
+         raw_service_name = (char *)str;
+       }
++      /* Model and manufacturer in the AirPlay announcement (TXT, /info), e.g. those of the speaker behind it. */
++      if (config_lookup_non_empty_string(config.cfg, "general.model", &str)) {
++        free(config.model);
++        config.model = xstrdup(str);
++      }
++      if (config_lookup_non_empty_string(config.cfg, "general.manufacturer", &str))
++        config.manufacturer = xstrdup(str);
+ #ifdef CONFIG_LIBDAEMON
+       /* Get the Daemonize setting. */
+       config_set_lookup_bool(config.cfg, "sessioncontrol.daemonize_with_pid_file", &daemonisewith);

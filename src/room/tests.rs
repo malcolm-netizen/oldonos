@@ -162,6 +162,7 @@ fn bench_with(settings: impl FnOnce(&mut Config)) -> Bench {
         airplay_name: "Office Sonos".into(),
         with_sub: false,
         ip: Some(OFFICE_IP),
+        model: String::new(),
     };
     let meta = Arc::new(NowPlaying::new(time.clone()));
     let parts = Arc::new(RoomParts { player, ring: Arc::default(), frames: Arc::default(), knob: Knob::default(), meta: meta.clone() });
