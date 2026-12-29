@@ -52,7 +52,9 @@ sessioncontrol = {{
         model = if player.model.is_empty() || !config.speaker_model {
             String::new()
         } else {
-            format!("\tmodel = \"{}\";\n\tmanufacturer = \"Sonos\";\n", player.model)
+            // "odn" = oldonos; the receiver adds "-sps" and its own version; the Home app shows it as the firmware
+            let version = env!("CARGO_PKG_VERSION");
+            format!("\tmodel = \"Sonos {}\";\n\tmanufacturer = \"oldonos\";\n\tfirmware_version = \"odn{version}\";\n", player.model)
         },
         port = ports.port,
         udp = ports.udp_port_base,
@@ -106,7 +108,8 @@ mod tests {
         let conf = render_conf(&player, 2, Path::new("/data"), &config);
         assert_eq!(conf, include_str!("../../tests/shairport.conf"));
         let with_model = render_conf(&Player { model: "Play:1".into(), ..player.clone() }, 2, Path::new("/data"), &config);
-        assert!(with_model.contains("\tname = \"Dining Room 2 Sonos\";\n\tmodel = \"Play:1\";\n\tmanufacturer = \"Sonos\";\n\tport = "));
+        assert!(with_model.contains("\tname = \"Dining Room 2 Sonos\";\n\tmodel = \"Sonos Play:1\";\n\tmanufacturer = \"oldonos\";\n"));
+        assert!(with_model.contains(&format!("\tfirmware_version = \"odn{}\";\n\tport = ", env!("CARGO_PKG_VERSION"))));
         let off = Config { speaker_model: false, ..config.clone() };
         assert_eq!(render_conf(&Player { model: "Play:1".into(), ..player }, 2, Path::new("/data"), &off), conf);
     }

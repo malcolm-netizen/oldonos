@@ -1,5 +1,6 @@
-shairport-sync 5.9: model and manufacturer in the AirPlay announcement from the settings general.model and
-general.manufacturer, instead of always "ShairportSync" and none.
+shairport-sync 5.9: model, manufacturer and version in the AirPlay announcement from the settings general.model,
+general.manufacturer and general.firmware_version, instead of always "ShairportSync", none and
+only its own version, which now follows after the one given.
 
 --- i/common.h
 +++ w/common.h
@@ -35,17 +36,23 @@ general.manufacturer, instead of always "ShairportSync" and none.
      char senderAddress[256];
 --- i/shairport.c
 +++ w/shairport.c
-@@ -727,6 +727,13 @@ int parse_options(int argc, char **argv) {
+@@ -727,6 +727,19 @@ int parse_options(int argc, char **argv) {
        if (config_lookup_non_empty_string(config.cfg, "general.name", &str)) {
          raw_service_name = (char *)str;
        }
-+      /* Model and manufacturer in the AirPlay announcement (TXT, /info), e.g. those of the speaker behind it. */
++      /* Model, manufacturer and version in the AirPlay announcement (TXT, /info), e.g. those of the speaker behind it. */
 +      if (config_lookup_non_empty_string(config.cfg, "general.model", &str)) {
 +        free(config.model);
 +        config.model = xstrdup(str);
 +      }
 +      if (config_lookup_non_empty_string(config.cfg, "general.manufacturer", &str))
 +        config.manufacturer = xstrdup(str);
++      if (config_lookup_non_empty_string(config.cfg, "general.firmware_version", &str)) {
++        char version[128]; // that of the program around this one, then our own
++        snprintf(version, sizeof(version), "%s-sps%s", str, PACKAGE_VERSION);
++        free(config.firmware_version);
++        config.firmware_version = xstrdup(version);
++      }
  #ifdef CONFIG_LIBDAEMON
        /* Get the Daemonize setting. */
        config_set_lookup_bool(config.cfg, "sessioncontrol.daemonize_with_pid_file", &daemonisewith);
