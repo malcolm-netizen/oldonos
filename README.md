@@ -12,6 +12,14 @@ AirPlay 2 for Sonos speakers without it, in step with HomePods.
 - Volume, title and cover; on request, volume, pause and play at the speaker reach the iPhone
 - Afterwards the speaker gets its former source and volume back
 
+## New: beta of 0.6.1
+
+With a guided installer, settings in the browser and `./install.sh rollback`. For testing; this page describes the stable version 0.6.0.
+
+[<img src="https://raw.githubusercontent.com/malcolm-netizen/oldonos/v0.6.1-beta.1/docs/images/installer.png" width="480" alt="The installer of the beta">](https://github.com/malcolm-netizen/oldonos/tree/beta#installation)
+
+**[Install the beta](https://github.com/malcolm-netizen/oldonos/tree/beta#installation)** · [What is new](https://github.com/malcolm-netizen/oldonos/releases/tag/v0.6.1-beta.1)
+
 ## Requirements
 
 - **At least two Sonos speakers.** To start the first room, a second one that is stopped helps for about 4 s.
