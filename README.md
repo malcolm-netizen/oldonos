@@ -50,6 +50,8 @@ cd oldonos
 ./install.sh
 ```
 
+<img src="docs/images/installer.png" width="560" alt="The installer: six numbered steps, progress bar and live log">
+
 The defaults work for most systems. The script builds oldonos from source, which takes a few minutes, and starts it. There are two types of
 installation; on Debian the script asks which one to use:
 
@@ -195,6 +197,10 @@ Optional.
 **Web interface:** `http://ADDRESS:7099/settings`, using the address of the computer. It configures which speakers appear in AirPlay, their names,
 which ones may be used as helpers, and the maximum volume. `sudo oldonos --login` enables it or changes the password,
 `sudo oldonos --no-login` disables it. The connection is not encrypted: use a unique password and never expose the port to the Internet.
+
+<img src="docs/images/web-interface.png" width="400" alt="The web interface: speakers, AirPlay names, helpers and maximum volume">
+
+*Example with invented rooms*
 
 **Configuration file:** contains all settings, including those of the web interface:
 
