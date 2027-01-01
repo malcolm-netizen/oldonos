@@ -46,7 +46,10 @@ Tested with Sonos software 27.3 (build 86.11-82170), December 2026. A Sonos upda
 >
 > - **0.6.0 is already installed:** run `git fetch`, `git switch beta` and `./install.sh` in its folder. The settings are kept, and `./install.sh rollback`
 >   returns to 0.6.0.
-> - **Leave the beta** once 0.6.1 is released: `git switch main`, then `./install.sh update`.
+> - **If that rollback fails** with `unknown key`, the beta keeps running: 0.6.0 does not know the settings `helper_exclude` and `speaker_model`. Remove both
+>   from [`config.json`](#configuration), then run `./install.sh rollback` again. Allowing the helper again
+>   in the web interface leaves an empty `helper_exclude` behind; the next beta fixes that.
+> - **Leave the beta** once 0.6.1 is released: `git switch main`, `git pull`, then `./install.sh`.
 > - **Problems:** please open an issue with the output of `sudo oldonos --report`.
 
 ### Installer (Linux, 64-bit)
