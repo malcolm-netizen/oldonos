@@ -68,7 +68,7 @@ installation; on Debian the script asks which one to use:
 | Type | Supported on | Installs |
 |---|---|---|
 | **Local** | Debian 13, Raspberry Pi OS 13 | system packages |
-| **Container** | any Linux with systemd and Podman 4.4 or newer, Alpine | a Podman container, isolated from the system |
+| **Container** | any Linux with systemd and Podman 5.0 or newer, Alpine | a Podman container, isolated from the system |
 
 The script also asks for a user name and password for the web interface. It lists missing packages, stopped services and closed firewall ports,
 and asks once before changing anything. Use `./install.sh --verbose` for plain output without progress bar and live log.
@@ -148,7 +148,7 @@ sudo oldonos --status
 
 ### Docker Compose
 
-For systems that already use Docker. Requires a running avahi-daemon. Docker Desktop for Mac or Windows is not supported.
+For systems that already use Docker. Requires Docker 23 or newer with Buildx and Compose 2, and a running avahi-daemon. Docker Desktop for Mac or Windows is not supported.
 
 Installation, update and removal were tested on Debian 13, but not with real speakers.
 
