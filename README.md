@@ -108,7 +108,7 @@ sudo oldonos --status
 
 ### Container, for any other Linux
 
-Needs Docker Compose and a running avahi-daemon. Not for Docker Desktop on a Mac or Windows.
+Needs Docker 23 or newer with Buildx and Compose 2, and a running avahi-daemon. Not for Docker Desktop on a Mac or Windows.
 
 Tried with Podman and systemd on openSUSE Leap 16. With Docker Compose, install, update and remove were tried on Debian 13, but not with real
 speakers.
@@ -134,6 +134,8 @@ sudo rm /usr/local/bin/oldonos
 
 - Only if a firewall is active: open the ports in [deploy/firewall.md](deploy/firewall.md)
 - With Podman and systemd: [deploy/oldonos.container](deploy/oldonos.container), its first lines say how to install and update; on Fedora and Alpine also `./install.sh`
+  - Needs Podman 5.0 or newer. With Podman 4.7 to 4.9, e.g. on Ubuntu 24.04, replace the line `StopTimeout=40` in
+    `/etc/containers/systemd/oldonos.container` with `PodmanArgs=--stop-timeout 40`, also after every update. Older versions of Podman do not work.
 
 ## Usage
 
