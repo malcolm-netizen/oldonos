@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- After a crash, a borrowed speaker that is in use by now (e.g. it plays the TV) only gets its mute state back, without Stop and its former URI.
+
 ## 0.6.0
 
 First public version. Earlier numbers were private versions.
