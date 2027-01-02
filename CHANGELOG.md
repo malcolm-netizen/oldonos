@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- AirPlay announces the model of the speaker and Sonos as its maker (`speaker_model`), so iOS shows the icon it shows for Sonos' own AirPlay speakers. Patch for shairport-sync: `general.model` and `general.manufacturer`.
+
 ## 0.6.0
 
 First public version. Earlier numbers were private versions.

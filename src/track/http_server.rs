@@ -182,6 +182,7 @@ mod tests {
                 airplay_name: format!("{slug} Sonos"),
                 ip: None,
                 with_sub: false,
+                model: String::new(),
             };
             let meta = Arc::new(NowPlaying::new(ctx.time.clone()));
             let parts = Arc::new(RoomParts { player, ring: Arc::default(), frames: Arc::default(), knob: Knob::default(), meta });

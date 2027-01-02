@@ -39,6 +39,7 @@ RUN git clone --depth 1 -b ${SPS_TAG} https://github.com/mikebrady/shairport-syn
  && patch -p1 --fuzz=0 </patches/shairport-sync-cover-leak.patch \
  && patch -p1 --fuzz=0 </patches/shairport-sync-volume-pipe.patch \
  && patch -p1 --fuzz=0 </patches/shairport-sync-pipe-commands.patch \
+ && patch -p1 --fuzz=0 </patches/shairport-sync-model.patch \
  && L=/pkg/shairport-sync/usr/share/oldonos/licenses/shairport-sync && mkdir -p $L && cp LICENSES $L/ \
  && autoreconf -fi \
  && ./configure --prefix=/usr --sysconfdir=/etc \
@@ -116,7 +117,7 @@ RUN apk add --no-cache popt-dev libconfig-dev avahi-dev openssl-dev soxr-dev lib
 COPY --from=alpine-ffmpeg /ffmpeg/ /
 COPY packaging/patches/shairport-sync-* /patches/
 RUN git clone --depth 1 -b ${SPS_TAG} https://github.com/mikebrady/shairport-sync.git /src/sps && cd /src/sps \
- && for p in anchor-clock timing-addresses position frames cover-leak volume-pipe pipe-commands; do patch -p1 --fuzz=0 </patches/shairport-sync-$p.patch || exit 1; done \
+ && for p in anchor-clock timing-addresses position frames cover-leak volume-pipe pipe-commands model; do patch -p1 --fuzz=0 </patches/shairport-sync-$p.patch || exit 1; done \
  && autoreconf -fi && LIBS="-lavutil -lm" ./configure --prefix=/usr --sysconfdir=/etc --with-airplay-2 --with-pipe --with-metadata --with-soxr \
       --with-avahi --with-ssl=openssl \
  && make -j"$(nproc)" && install -Dsm 0755 shairport-sync /image/usr/bin/shairport-sync \

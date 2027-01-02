@@ -40,6 +40,8 @@ pub struct Config {
     pub max_rooms: i64,
     pub base_port: i64,
     pub shairport_verbose: bool,
+    /// AirPlay announces the model of the speaker and Sonos as its maker, not "ShairportSync"
+    pub speaker_model: bool,
     pub seed_ips: Vec<Ipv4Addr>,
     pub hooks_dir: String,
     /// 0: no server
@@ -78,6 +80,7 @@ impl Default for Config {
             max_rooms: 20,
             base_port: 7100,
             shairport_verbose: false,
+            speaker_model: true,
             seed_ips: Vec::new(),
             hooks_dir: "/usr/lib/oldonos/hooks".into(),
             http_port: 7099,
@@ -199,6 +202,7 @@ impl Config {
             "base_port" => self.base_port = integer(v, 1024, 65000)?,
             "follow_speaker" => self.follow_speaker = boolean(v)?,
             "shairport_verbose" => self.shairport_verbose = boolean(v)?,
+            "speaker_model" => self.speaker_model = boolean(v)?,
             "seed_ips" => self.seed_ips = list(v, address)?,
             "hooks_dir" => self.hooks_dir = string(v)?,
             "http_port" => self.http_port = if v == 0 { 0 } else { integer(v, 1024, 65535)? },
@@ -245,6 +249,7 @@ impl Config {
             ("max_rooms", self.max_rooms != new.max_rooms),
             ("hooks_dir", self.hooks_dir != new.hooks_dir),
             ("shairport_verbose", self.shairport_verbose != new.shairport_verbose),
+            ("speaker_model", self.speaker_model != new.speaker_model),
             ("http_port", self.http_port != new.http_port),
         ]
         .into_iter()

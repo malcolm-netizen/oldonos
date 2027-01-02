@@ -17,6 +17,7 @@
   "max_rooms": 20,
   "base_port": 7100,
   "shairport_verbose": false,
+  "speaker_model": true,
   "seed_ips": [],
   "http_port": 7099,
   "sonos_metadata": "promotion",
