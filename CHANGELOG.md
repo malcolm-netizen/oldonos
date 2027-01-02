@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `helper_exclude`: zone names that are never borrowed as a helper, e.g. a soundbar that plays the TV.
+
 ## 0.6.0
 
 First public version. Earlier numbers were private versions.
